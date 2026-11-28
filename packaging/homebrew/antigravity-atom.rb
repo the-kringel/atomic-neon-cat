@@ -1,7 +1,7 @@
 class AntigravityAtom < Formula
   desc "Pixel mascot on Antigravity's prompt bar with 19 animated states and sustained moods"
-  homepage "https://github.com/Arnav8452/atom"
-  head "https://github.com/Arnav8452/atom.git", branch: "main"
+  homepage "https://github.com/the-kringel/atomic-neon-cat"
+  head "https://github.com/the-kringel/atomic-neon-cat.git", branch: "main"
   license "MIT"
 
   depends_on "python@3.12"

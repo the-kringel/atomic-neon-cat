@@ -18,7 +18,7 @@
   const REACTIONS = new Set(["happy", "sad", "angry", "error", "canceled", "tired", "done", "dance"]);
   const MF_RE = /\b(gemini|claude|gpt|opus|sonnet|haiku|flash|carbon|neon|hydrogen|orchestrator)\b/i;
   const DQ_RE = /(?:reached.*quota|quota\s*(?:limit|exhaust|exceed)|(?:rate|usage|5[-\s]?h(?:ou)?r|weekly)\s*limit|resume using this model|0% remaining)/i;
-  const CHAT_RE = /message|conversation|chat|transcript|history|turn|log/i;
+  const CHAT_RE = /message|conversation|chat|transcript|history|turn|\blog\b/i;
   const MOOD_LOOK = {
     angry: { body: { hue: 6, sat: 1.05, val: 0.98 }, eyes: "angry" },
     sad:   { body: { hue: 214, sat: 0.32, val: 0.78 }, eyes: "sad" },
@@ -434,7 +434,8 @@
         chkQ(el);
       }
       nextUi = nextUi || fb;
-      if (!qt) for (const el of box.parentElement?.children || []) if (el !== box) chkQ(el);
+      // Siblings holding rendered prose (p/li/pre) are chat, not a quota banner.
+      if (!qt) for (const el of box.parentElement?.children || []) if (el !== box && !el.querySelector?.("p,li,pre")) chkQ(el);
     }
     if (!qt && document.querySelectorAll) {
       try {

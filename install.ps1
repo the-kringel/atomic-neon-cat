@@ -64,10 +64,14 @@ $PywExe = $null
 $cmdPy = Get-Command py -ErrorAction SilentlyContinue
 if ($cmdPy) {
   $HookPy = "py -3"
-  $PyExe = (& py -3 -c "import sys; print(sys.executable)" 2>$null).Trim()
-} else {
+  # Null when `py` exists but no Python 3 is installed; checked below.
+  $pyOut = & py -3 -c "import sys; print(sys.executable)" 2>$null
+  if ($pyOut) { $PyExe = "$pyOut".Trim() }
+}
+if (-not $PyExe) {
   $cmdPython = Get-Command python -ErrorAction SilentlyContinue
-  if ($cmdPython) {
+  # The WindowsApps python.exe is the Microsoft Store stub, not an interpreter.
+  if ($cmdPython -and $cmdPython.Source -notmatch '\\WindowsApps\\') {
     $HookPy = "python"
     $PyExe = $cmdPython.Source
   }

@@ -64,7 +64,7 @@ sheets with `python3 tools/render_hoodie_cat.py` (needs Pillow + numpy; authorin
 </div>
 
 **New: Atom for Antigravity CLI.** Atom also lives in `agy`'s status line, as a
-one-line bar or a big pixel Atom V2 that you switch between with `atom-toggle`.
+one-line bar or a big pixel hoodie cat that you switch between with `atom-toggle`.
 See [Atom for Antigravity CLI](#atom-for-antigravity-cli) and the full guide in [CLI.md](CLI.md).
 
 Atom is a community project, driven by
@@ -211,7 +211,7 @@ waiting for your approval, done, errors, moods and quota sleep) and comes in two
 
 ![Atom as a one-line status bar in Antigravity CLI](assets/screenshots/cli-bar.png)
 
-**Big**: the same line with the pixel Atom V2 underneath.
+**Big**: the same line with the pixel hoodie cat underneath.
 
 ![Switching to the big pixel Atom with atom-toggle](assets/screenshots/cli-big.png)
 
@@ -391,6 +391,7 @@ assets/screenshots/             README & website screenshots
 assets/moodboard.{gif,webp}     animated 16:9 showcase card
 tools/render_all.py             code-generated renderer for all 19 states, every skin
 tools/render_hoodie_cat.py      Atomic Neon Cat renderer: cuts art/hoodie_cat_poses_*.jpg (Pillow + numpy)
+tools/render_cli_shots.py       CLI screenshots (cli-bar/cli-big.png) from atom_status.py's real output
 tools/render_gallery.py         website gallery builder (GIFs + art; Pillow)
 tools/render_gemini_typing.py   base silhouette extractor & rainbow crown sampler
 tools/render_idle.py            standalone idle GIF/RGBA renderer

@@ -16,6 +16,22 @@ import atom_hook  # noqa: E402
 import atom_launch  # noqa: E402
 from tools import trigger_state  # noqa: E402
 
+_REAL_HOME = atom_launch.HOME
+_TEST_HOME: tempfile.TemporaryDirectory | None = None
+
+
+def setUpModule() -> None:
+    # log() appends to HOME/launcher.log: keep tests out of the user's real ~/.antigravity-atom.
+    global _TEST_HOME
+    _TEST_HOME = tempfile.TemporaryDirectory()
+    atom_launch.HOME = Path(_TEST_HOME.name)
+
+
+def tearDownModule() -> None:
+    atom_launch.HOME = _REAL_HOME
+    if _TEST_HOME is not None:
+        _TEST_HOME.cleanup()
+
 
 @unittest.skipIf(os.name == "nt", "Cdp pipe transport is POSIX-only; Windows uses WsCdp")
 class CdpTests(unittest.TestCase):

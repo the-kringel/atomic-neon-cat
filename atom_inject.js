@@ -45,8 +45,8 @@
 
   const skinNames = [...SKIN_NAMES].sort((a, b) => (a === "atom" ? -1 : b === "atom" ? 1 : a.localeCompare(b)));
   const savedSkin = readStorage("atom.skin");
-  // Saved choice first; on a fresh install Atom V2 (FIRST_SKIN) is the default.
-  const FIRST_SKIN = "v2";
+  // Saved choice first; on a fresh install the Atomic Neon Cat (FIRST_SKIN) is the default.
+  const FIRST_SKIN = "neon-cat";
   let skin = skinNames.includes(DEFAULT_SKIN) ? DEFAULT_SKIN : (skinNames.includes(savedSkin) ? savedSkin : (skinNames.includes(FIRST_SKIN) ? FIRST_SKIN : skinNames[0]));
   const savedAlign = readStorage("atom.align");
   let align = savedAlign === "left" ? "left" : "right";
@@ -1056,7 +1056,7 @@
       const obj = typeof info === "object" && info ? info : null;
       hookModel = String((obj ? obj.activeModel : modelName) || hookModel || "").trim();
       limitedModels.clear();
-      if (obj && Array.isArray(obj.limitedModels)) for (const m of obj.limitedModels) if (m) limitedModels.add(String(m));
+      if (obj && Array.isArray(obj.limitedModels)) { for (const m of obj.limitedModels) if (m) limitedModels.add(String(m)); }
       else if (info === true && hookModel) limitedModels.add(hookModel);
       const next = obj ? Boolean(obj.activeLimited) : Boolean(info);
       if (uiModel && limitedModels.size) {

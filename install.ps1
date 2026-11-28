@@ -43,7 +43,7 @@ if ($Uninstall) {
 $ScriptPath = $MyInvocation.MyCommand.Path
 $Root = if ($PSScriptRoot) { $PSScriptRoot } elseif ($ScriptPath) { Split-Path -Parent $ScriptPath } else { "" }
 if (-not $Root -or -not (Test-Path (Join-Path $Root "plugin.json"))) {
-  $Repo = if ($env:ATOM_REPO) { $env:ATOM_REPO } else { "https://github.com/Arnav8452/atom.git" }
+  $Repo = if ($env:ATOM_REPO) { $env:ATOM_REPO } else { "https://github.com/the-kringel/atomic-neon-cat.git" }
   $Root = if ($env:ATOM_DIR) { $env:ATOM_DIR } else { Join-Path $env:LOCALAPPDATA "antigravity-atom" }
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "git is required for remote install (or download a release zip and run .\install.ps1)."
@@ -83,10 +83,14 @@ if (Test-Path $candidatePyw) { $PywExe = $candidatePyw } else { $PywExe = $PyExe
 New-Item -ItemType Directory -Force -Path $PluginDir | Out-Null
 Copy-Item -Force (Join-Path $Root "plugin.json") $PluginDir
 Copy-Item -Force (Join-Path $Root "atom_hook.py") $PluginDir
+# The Antigravity CLI status line and its setup script run from the plugin dir too.
+Copy-Item -Force (Join-Path $Root "atom_status.py") $PluginDir
+Copy-Item -Force (Join-Path $Root "atom_cli_setup.py") $PluginDir
 
 $hooksRaw = Get-Content -Raw (Join-Path $Root "hooks.json")
 $hooksPatched = $hooksRaw -replace "python3 -S -I \./atom_hook\.py", "$HookPy -S -I ./atom_hook.py"
-Set-Content -Path (Join-Path $PluginDir "hooks.json") -Value $hooksPatched -Encoding UTF8
+# Windows PowerShell 5.1's -Encoding UTF8 writes a BOM, which JSON parsers may reject.
+[IO.File]::WriteAllText((Join-Path $PluginDir "hooks.json"), $hooksPatched, (New-Object System.Text.UTF8Encoding $false))
 Say "plugin: $PluginDir (hook command: $HookPy -S -I ./atom_hook.py)"
 
 # 2. Create Start Menu and Desktop shortcuts launching pythonw.exe atom_launch.py

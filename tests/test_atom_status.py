@@ -271,18 +271,24 @@ class RenderTests(unittest.TestCase):
             finally:
                 atom_status.HOME = old
 
-    def test_v2_is_the_default_skin(self) -> None:
-        self.assertEqual(atom_status.DEFAULT_SKIN, "v2")
+    def test_neon_cat_is_the_default_skin(self) -> None:
+        self.assertEqual(atom_status.DEFAULT_SKIN, "neon-cat")
         info = {"state": "idle", "mood": None, "detail": ""}
-        self.assertEqual(atom_status.render(info, 120), atom_status.render(info, 120, skin="v2"))
-        self.assertEqual(atom_status.get_skin("nope"), atom_status.SKINS["v2"])
+        self.assertEqual(atom_status.render(info, 120), atom_status.render(info, 120, skin="neon-cat"))
+        self.assertEqual(atom_status.get_skin("nope"), atom_status.SKINS["neon-cat"])
+
+    def test_neon_cat_labels_override_only_its_own_states(self) -> None:
+        cat = plain(atom_status.render({"state": "working", "mood": None, "detail": ""}, 120, "bar", "truecolor", "neon-cat"))
+        self.assertIn("making biscuits", cat)
+        v2 = plain(atom_status.render({"state": "working", "mood": None, "detail": ""}, 120, "bar", "truecolor", "v2"))
+        self.assertIn("working…", v2)
 
     def test_skins_match_desktop_skin_ids(self) -> None:
-        self.assertEqual(set(atom_status.SKINS), {"atom", "v2", "chibi", "base-qt"})
+        self.assertEqual(set(atom_status.SKINS), {"neon-cat", "atom", "v2", "chibi", "base-qt"})
 
     def test_sprite_heights(self) -> None:
         info = {"state": "idle", "mood": None, "detail": ""}
-        for skin, lines in (("v2", 7), ("atom", 5), ("chibi", 7), ("base-qt", 4)):  # v2 is 13 px, no legs
+        for skin, lines in (("neon-cat", 7), ("v2", 7), ("atom", 5), ("chibi", 7), ("base-qt", 4)):  # v2 is 13 px, no legs
             out = atom_status.render(info, 120, "sprite", "truecolor", skin)
             self.assertEqual(len(out.split("\n")), lines, skin)
 
@@ -341,10 +347,10 @@ class RenderTests(unittest.TestCase):
                     self.assertTrue(0 <= x < w and 0 <= y < h, f"{skin} {name}")
 
     def test_skin_option_and_env(self) -> None:
-        self.assertEqual(atom_status._parse_args([])["skin"], "v2")
+        self.assertEqual(atom_status._parse_args([])["skin"], "neon-cat")
         self.assertEqual(atom_status._parse_args(["--skin", "chibi"])["skin"], "chibi")
         self.assertEqual(atom_status._parse_args(["--skin=atom"])["skin"], "atom")
-        self.assertEqual(atom_status._parse_args(["--skin", "bogus"])["skin"], "v2")
+        self.assertEqual(atom_status._parse_args(["--skin", "bogus"])["skin"], "neon-cat")
         old = os.environ.get("ATOM_SKIN")
         os.environ["ATOM_SKIN"] = "base-qt"
         try:
@@ -395,7 +401,7 @@ class ProcessTests(unittest.TestCase):
         proc = self.run_status("", "--demo", "--color", "none")
         self.assertEqual(proc.returncode, 0)
         self.assertIn("needs your OK", proc.stdout)
-        self.assertIn("Atom V2", proc.stdout)
+        self.assertIn("Atomic Neon Cat", proc.stdout)
 
     def test_toggle_flips_and_prints(self) -> None:
         with tempfile.TemporaryDirectory() as home:

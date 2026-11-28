@@ -1,10 +1,10 @@
 {
   "name": "atom",
-  "displayName": "Atom",
+  "displayName": "Atomic Neon Cat",
   "version": "1.0.0",
-  "author": "Arnav8452",
+  "author": "the-kringel (fork of Arnav8452/atom)",
   "license": "MIT",
-  "homepage": "https://github.com/Arnav8452/atom",
-  "repository": "https://github.com/Arnav8452/atom",
-  "description": "A pixel mascot that stands on Antigravity's prompt bar and reacts to what the agent is doing."
+  "homepage": "https://github.com/the-kringel/atomic-neon-cat",
+  "repository": "https://github.com/the-kringel/atomic-neon-cat",
+  "description": "A neon-sign cat that sits on Antigravity's prompt bar and reacts to what the agent is doing (fork of Atom)."
 }

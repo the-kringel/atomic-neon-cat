@@ -377,7 +377,7 @@ footer .fine { font: 12px var(--mono); }
     <div class="stage" aria-label="Atom on the Antigravity prompt bar">
       <div class="stage-top"><span><i></i>antigravity · agent</span><span id="stage-model">Gemini 4 Neon</span></div>
       <div class="hero-atom" id="hero-atom" title="Click Atom">
-        <canvas class="sprite" id="hero" width="150" height="120" aria-label="Atom V2, animated"></canvas>
+        <canvas class="sprite" id="hero" width="150" height="120" aria-label="Atomic Neon Cat, animated"></canvas>
       </div>
       <div class="promptbar" aria-hidden="true">
         <div class="ph"><span id="ph-text">Ask anything, @ to mention, / for workflows</span><span class="car"></span></div>
@@ -423,7 +423,7 @@ footer .fine { font: 12px var(--mono); }
       <div class="card c4 rv">
         <div class="art skins-row" id="skins-row"></div>
         <h3>Skins and outfits</h3>
-        <p>Atom V2 by default, plus the classic Atom, Cozy Chibi, base qt. and four Nobility Outfits that change with the model you pick.</p>
+        <p>The hoodie cat by default, plus Atom V2, the classic Atom, Cozy Chibi, base qt. and four Nobility Outfits that change with the model you pick.</p>
       </div>
       <div class="card c2 rv">
         <div class="art"><div class="readout" aria-hidden="true"><div>outbound requests <b>0</b></div><div>pip packages <b>0</b></div><div>prompts on disk <b>none</b></div><div>runs on <b>stdlib</b></div></div></div>
@@ -573,7 +573,7 @@ python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py</pre><button class="copy
         </figure>
         <figure>
           <img src="cli/cli-big.png" width="882" height="318" loading="lazy" alt="After running atom-toggle in shell mode the CLI prints 'Atom: big view', and the status line shows the pixel-art hoodie cat with pink ears, blush, lavender headphones and a glowing atom logo, next to 'Atom · purrfect!'">
-          <figcaption><b>Big</b>: the pixel Atom V2 under the same line.</figcaption>
+          <figcaption><b>Big</b>: the pixel hoodie cat under the same line.</figcaption>
         </figure>
       </div>
     </div>
@@ -895,7 +895,7 @@ node --test tests/test_atom_inject.mjs</pre><button class="copy" type="button">c
   });
 
   /* ---------- the log (starts when scrolled into view) ---------- */
-  var BLINK = 14; // eyes-closed frame in idle
+  var BLINK = 10; // eyes-closed frame in the hoodie cat's idle
   var watcherEl = document.getElementById("watcher");
   var watcher = add(watcherEl, "idle");
   var logEl = document.getElementById("log");
@@ -1116,7 +1116,7 @@ node --test tests/test_atom_inject.mjs</pre><button class="copy" type="button">c
     if (!skins.length) throw 0;
     document.getElementById("stat-skins").textContent = skins.length;
     var row = document.getElementById("skins-row");
-    ["v2-wardrobe-orchestrator", "chibi", "v2", "atom", "v2-wardrobe-neon"].forEach(function (id) {
+    ["chibi", "v2", "neon-cat", "atom", "v2-wardrobe-orchestrator"].forEach(function (id) {
       if (!skins.some(function (s) { return s.id === id; })) return;
       var im = el("img"); im.src = "gallery/skins/" + id + "/idle.gif"; im.width = 150; im.height = 120; im.loading = "lazy"; im.alt = "";
       im.setAttribute("data-fit", "118"); row.appendChild(im);
@@ -1140,7 +1140,7 @@ node --test tests/test_atom_inject.mjs</pre><button class="copy" type="button">c
       });
     });
     if (skins.length < 2) tabsEl.hidden = true;
-    showSkin(skins.filter(function (s) { return s.id === "v2"; })[0] || skins[0], tabs);
+    showSkin(skins.filter(function (s) { return s.id === "neon-cat"; })[0] || skins[0], tabs);
 
     var memes = d.memes || [], memesEl = document.getElementById("gal-memes");
     memes.forEach(function (a, i) {

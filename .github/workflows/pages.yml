@@ -39,8 +39,8 @@ jobs:
         run: |
           mkdir -p _site/sprites _site/cli
           cp site/index.html _site/
-          # Site sprites: Atom V2 (the default skin) when present, else the classic Atom
-          src=assets/v2; [ -f "$src/idle.webp" ] || src=assets/atom
+          # Site sprites: the hoodie cat (the default skin) when present, else the classic Atom
+          src=assets/neon-cat; [ -f "$src/idle.webp" ] || src=assets/atom
           cp "$src"/*.webp "$src"/*.json _site/sprites/
           rm -f _site/sprites/skin.json
           cp assets/moodboard.gif _site/

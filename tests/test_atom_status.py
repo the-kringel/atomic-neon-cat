@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -420,6 +421,26 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         for sk in atom_status.SKINS.values():
             self.assertIn(sk["name"], proc.stdout)
+
+
+class PruneTests(unittest.TestCase):
+    def test_prune_stale_files_keeps_view_and_fresh_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            now = 1_000_000.0
+            for name, age in (("old.json", 2 * 86400), (".x.json.1.tmp", 2 * 86400), ("new.json", 60),
+                              ("view.json", 9 * 86400), ("notes.txt", 9 * 86400)):
+                p = os.path.join(tmp, name)
+                Path(p).write_text("{}")
+                os.utime(p, (now - age, now - age))
+            atom_status.prune_stale_files(tmp, now, keep=("view.json",))
+            self.assertEqual(sorted(os.listdir(tmp)), ["new.json", "notes.txt", "view.json"])
+
+    def test_windows_setup_defaults_to_the_py_launcher(self) -> None:
+        self.assertEqual(atom_cli_setup.default_python(windows=False), "python3")
+        with unittest.mock.patch("shutil.which", return_value="C:/Windows/py.exe"):
+            self.assertEqual(atom_cli_setup.default_python(windows=True), "py -3")
+        with unittest.mock.patch("shutil.which", return_value=None):
+            self.assertEqual(atom_cli_setup.default_python(windows=True), "python")
 
 
 class SetupTests(unittest.TestCase):

@@ -11,7 +11,7 @@ Atom has two views. Switch between them whenever you like:
 | View | What you get |
 |---|---|
 | **Bar** (default) | One line. The CLI's own `auto · model · effort` info on the left and a small Atom face pinned to the end, e.g. `done! ^ ^`. Uses no extra space. |
-| **Big** | The same info line with a pixel-art Atom V2 under it, about 7 lines tall. |
+| **Big** | The same info line with the pixel-art hoodie cat under it, about 7 lines tall. |
 
 ![Switching to the big pixel Atom with atom-toggle](assets/screenshots/cli-big.png)
 
@@ -158,7 +158,8 @@ again to change them.
 
 | Option | |
 |---|---|
-| `--skin v2` | **Atom V2** (default): round, leg-free blob with a rainbow beanie and pom-pom |
+| `--skin neon-cat` | **Atomic Neon Cat** (default): cozy hoodie cat with lavender headphones and a glowing atom logo |
+| `--skin v2` | **Atom V2**: round, leg-free blob with a rainbow beanie and pom-pom |
 | `--skin atom` | the classic box Atom with a rainbow crown |
 | `--skin chibi` | **Cozy Chibi**: cat-ear beanie, white hair, cream hoodie |
 | `--skin base-qt` | **base qt.**: the original legless box |

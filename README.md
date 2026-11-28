@@ -4,7 +4,7 @@
 
 <img src="assets/screenshots/neon-cat-states.png" alt="Atomic Neon Cat: all 19 states" width="760">
 
-<p align="center">A neon-sign cat in Cherenkov-blue glass tubes, with an electron orbiting its belly.<br>
+<p align="center">A cozy chibi pixel-art cat in a navy hoodie with a glowing atom logo and lavender headphones.<br>
 A fork of <a href="https://github.com/Arnav8452/atom">Atom</a> by Arnav8452 (MIT); the original skins are still included.</p>
 
 </div>
@@ -13,30 +13,31 @@ A fork of <a href="https://github.com/Arnav8452/atom">Atom</a> by Arnav8452 (MIT
 
 | State | What the cat does |
 | ----- | ----------------- |
-| idle | Sits, blinks, twitches an ear, electron orbits |
-| listening | Ears perked, head tilt, sound waves |
-| thinking | Looks up; thought bubble with a spinning atom |
-| typing | Pounds a neon keyboard, code glyphs fly up |
-| working | Makes biscuits on a glowing cushion (purring) |
-| exploring | Sweeps a magnifying glass |
+| idle | Sits, breathes, blinks, glances around |
+| listening | Head tilt, sound waves |
+| thinking | Paw on chin; thought bubble with a spinning atom |
+| typing | Types on a laptop, code glyphs fly up |
+| working | Laptop on lap, gears turning overhead |
+| exploring | Trots back and forth with a magnifying glass |
 | running | Chases a laser dot |
 | delegating | Bats a yarn ball off-screen |
-| asking | Neon "?" sign, head tilt, paw raised |
-| watching | Tracks a neon moth |
-| done | A neon check mark draws itself |
-| happy | Purrs, floating hearts, the occasional blep |
-| dance | Rainbow disco neon, music notes (click the cat) |
-| sad | Ears flat, a tear, its own rain cloud |
-| angry | Red neon, puffed fur, hiss, steam |
-| error | Broken neon sign: flicker, sparks, hazard symbol |
+| asking | Paw raised, head tilt, bouncing "?" |
+| watching | Eyes follow a fluttering moth |
+| done | Hops for joy, a check mark draws itself |
+| happy | Arms up, bouncing, floating hearts |
+| dance | One-leg dance, rainbow music notes (click the cat) |
+| sad | Ears drooped, a tear, its own rain cloud |
+| angry | Puffed fur, > < eyes, shaking, steam, anger mark |
+| error | Startled, then sad: flashing hazard sign, sparks |
 | canceled | Knocks a mug off the table, looks smug |
-| tired | Low-battery loaf, sweat drop |
-| closed | Out of quota: curled up, dimmed neon, Zzz |
+| tired | Droopy slump, sweat drop, low battery |
+| closed | Out of quota: hood up, curled up asleep, Zzz |
 
-The neon cat is the default skin on a fresh install (desktop and CLI). `Shift + Click`
+The hoodie cat is the default skin on a fresh install (desktop and CLI). `Shift + Click`
 cycles to the original Atom skins. The CLI status line uses cat-flavoured text
 ("making biscuits…", "purrfect!", "out of quota · catnap zzz").
-Regenerate the sheets with `python3 tools/render_neon_cat.py` (needs Pillow; authoring only).
+Its poses are cut from the Gemini-drawn sheets `art/hoodie_cat_poses_*.jpg`; regenerate the
+sheets with `python3 tools/render_hoodie_cat.py` (needs Pillow + numpy; authoring only).
 
 <div align="center">
 
@@ -63,7 +64,7 @@ Regenerate the sheets with `python3 tools/render_neon_cat.py` (needs Pillow; aut
 </div>
 
 **New: Atom for Antigravity CLI.** Atom also lives in `agy`'s status line, as a
-one-line bar or a big pixel Atom V2 that you switch between with `atom-toggle`.
+one-line bar or a big pixel hoodie cat that you switch between with `atom-toggle`.
 See [Atom for Antigravity CLI](#atom-for-antigravity-cli) and the full guide in [CLI.md](CLI.md).
 
 Atom is a community project, driven by
@@ -210,7 +211,7 @@ waiting for your approval, done, errors, moods and quota sleep) and comes in two
 
 ![Atom as a one-line status bar in Antigravity CLI](assets/screenshots/cli-bar.png)
 
-**Big**: the same line with the pixel Atom V2 underneath.
+**Big**: the same line with the pixel hoodie cat underneath.
 
 ![Switching to the big pixel Atom with atom-toggle](assets/screenshots/cli-big.png)
 
@@ -381,13 +382,16 @@ atom_lab.js                     Atom Lab: in-app skin & state playground
 atom_status.py                  Antigravity CLI status line: bar & big Atom, skins (stdlib)
 atom_cli_setup.py               turns the CLI status line + atom-toggle on/off (stdlib)
 CLI.md                          Atom for Antigravity CLI guide
-assets/v2/                      Atom V2, the default skin (19 sheets + JSON)
+assets/neon-cat/                Atomic Neon Cat (hoodie cat), the default skin (19 sheets + JSON)
+assets/v2/                      Atom V2 (19 sheets + JSON)
 assets/atom/                    the classic Atom skin: 19 lossless WebP sheets + frame/loop JSON
 assets/chibi/, base-qt/         Cozy Chibi and base qt. skins
 assets/v2-wardrobe/             Nobility Outfits: Carbon, Neon, Hydrogen, Orchestrator
 assets/screenshots/             README & website screenshots
 assets/moodboard.{gif,webp}     animated 16:9 showcase card
 tools/render_all.py             code-generated renderer for all 19 states, every skin
+tools/render_hoodie_cat.py      Atomic Neon Cat renderer: cuts art/hoodie_cat_poses_*.jpg (Pillow + numpy)
+tools/render_cli_shots.py       CLI screenshots (cli-bar/cli-big.png) from atom_status.py's real output
 tools/render_gallery.py         website gallery builder (GIFs + art; Pillow)
 tools/render_gemini_typing.py   base silhouette extractor & rainbow crown sampler
 tools/render_idle.py            standalone idle GIF/RGBA renderer

@@ -3,7 +3,7 @@
 #
 #   ./install.sh                 from a checkout
 #   ./install.sh --uninstall
-#   curl -fsSL https://raw.githubusercontent.com/Arnav8452/atom/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.sh | bash
 #
 # 1. Links this folder into ~/.gemini/config/plugins/atom, so the app runs
 #    atom_hook.py on agent events (thinking / typing / idle / reactions).
@@ -46,7 +46,7 @@ command -v python3 >/dev/null || { say "python3 is required"; exit 1; }
 # Locate the code: this checkout, or clone/update one when piped from curl.
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
 if [ ! -f "$SRC/plugin.json" ]; then
-  ATOM_REPO="${ATOM_REPO:-https://github.com/Arnav8452/atom.git}"
+  ATOM_REPO="${ATOM_REPO:-https://github.com/the-kringel/atomic-neon-cat.git}"
   SRC="${ATOM_DIR:-$HOME/.local/share/antigravity-atom}"
   if [ -d "$SRC/.git" ]; then
     git -C "$SRC" pull --ff-only --quiet

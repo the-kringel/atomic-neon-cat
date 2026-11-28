@@ -31,8 +31,8 @@ Usage:
   atom_status.py --view big|bar      pick one
   atom_status.py --style line        always a single line
   atom_status.py --color 256         for terminals without truecolor
-  atom_status.py --skin atom         another skin: v2 (default), atom, chibi,
-                                     base-qt (or set ATOM_SKIN)
+  atom_status.py --skin atom         another skin: neon-cat (default), v2,
+                                     atom, chibi, base-qt (or set ATOM_SKIN)
   atom_status.py --demo              print every state, for trying it out
   atom_status.py --demo --skin all   print every skin
 """
@@ -88,6 +88,58 @@ PINK = (255, 140, 180)
 WATER = (150, 220, 255)
 
 SKINS = {
+    "neon-cat": {
+        "name": "Atomic Neon Cat",
+        "grid": (
+            "..O..........O..",
+            ".OMO........OMO.",
+            ".OMMOOOOOOOOMMO.",
+            ".OBBBBBBBBBBBBO.",
+            "OBBBBBBBBBBBBBBO",
+            "OBBBBBBBBBBBBBBO",
+            "OBBBBBBMMBBBBBBO",
+            ".OBBBBBBBBBBBBO.",
+            "..OccccYYccccO..",
+            "..OBBBBBBBBBBO.O",
+            ".OBBBBBBBBBBBBOO",
+            ".OBBBBBBBBBBBBOO",
+            ".OBBBBBBBBBBBBO.",
+            "..OOOO....OOOO..",
+        ),
+        "palette": {
+            "O": (56, 180, 255), "B": (16, 34, 70),
+            "M": (255, 70, 205), "Y": (255, 226, 80),
+        },
+        "body": "BO",
+        "crown": ((255, 70, 205), (255, 120, 185), (255, 70, 205)),
+        "eye": (130, 255, 96),
+        "eyes": ((4, 4), (10, 4)),
+        # Cat-flavoured status text; states not listed use LABELS.
+        "labels": {
+            "typing": "batting at the keys…",
+            "running": "chasing the cursor…",
+            "exploring": "sniffing around…",
+            "working": "making biscuits…",
+            "reviewing": "grooming the diff…",
+            "delegating": "herding kittens…",
+            "watching": "watching the red dot…",
+            "asking": "meow? (has a question)",
+            "waking": "stretching…",
+            "sleeping": "out of quota · catnap zzz",
+            "done": "purrfect!",
+            "happy": "purrrr ♥",
+            "error": "hissed at an error",
+            "canceled": "knocked it off the table",
+            "tired": "out of lives (step limit)",
+            "angry": "hsss…",
+            "sad": "mew…",
+        },
+        "extras": {
+            "blush": ((3, 6, PINK), (12, 6, PINK)),
+            "tear": ((4, 7, WATER),),
+            "sweat": ((15, 1, WATER), (15, 2, WATER)),
+        },
+    },
     "v2": {
         "name": "Atom V2",
         "grid": (
@@ -193,7 +245,7 @@ SKINS = {
         },
     },
 }
-DEFAULT_SKIN = "v2"
+DEFAULT_SKIN = "neon-cat"
 
 # Eye shapes as (dx, dy) offsets from each eye's origin, for (left, right).
 _OPEN = ((0, 0), (1, 0), (0, 1), (1, 1))
@@ -339,7 +391,7 @@ def sprite_pixels(state: str, skin: str = DEFAULT_SKIN) -> list[list[tuple | Non
         for dx, dy in offsets:
             x, y = ox + dx, oy + dy
             if 0 <= y < height and 0 <= x < width and grid[y][x] is not None:
-                grid[y][x] = EYE_RGB
+                grid[y][x] = sk.get("eye", EYE_RGB)
     for name in extras:
         for x, y, rgb in sk["extras"].get(name, ()):
             if 0 <= y < height and 0 <= x < width:
@@ -662,9 +714,10 @@ def render(
     sk = get_skin(skin)
     state = info["state"]
     look = _look_state(info)
-    label = LABELS.get(state, state)
+    labels = {**LABELS, **sk.get("labels", {})}
+    label = labels.get(state, state)
     if look in ("angry", "sad") and state == "idle":
-        label = LABELS[look]
+        label = labels[look]
     detail = info.get("detail") or ""
     colour = LOOKS.get(look, LOOKS["idle"])[3]
     bold = "" if mode == "none" else "\x1b[1m"

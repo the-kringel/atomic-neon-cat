@@ -51,7 +51,7 @@ and its **status line** (what you see). Pick one of these:
 ### Option 1: Straight from GitHub (recommended)
 
 ```bash
-agy plugin install https://github.com/Arnav8452/atom
+agy plugin install https://github.com/the-kringel/atomic-neon-cat
 python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py
 ```
 
@@ -61,7 +61,7 @@ line (see [Activate](#activate)).
 ### Option 2: From a git clone
 
 ```bash
-git clone https://github.com/Arnav8452/atom.git
+git clone https://github.com/the-kringel/atomic-neon-cat.git
 agy plugin install ./atom
 python3 atom/atom_cli_setup.py
 ```
@@ -192,7 +192,7 @@ quota warnings) don't show while the bar is in use. If you'd rather keep them, u
 
 ## Update
 
-- **Option 1 (GitHub):** run `agy plugin install https://github.com/Arnav8452/atom` again,
+- **Option 1 (GitHub):** run `agy plugin install https://github.com/the-kringel/atomic-neon-cat` again,
   then `python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py`.
 - **Option 2 (clone):** `git pull` in your clone, then `agy plugin install ./atom` and
   `python3 atom/atom_cli_setup.py`.

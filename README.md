@@ -1,12 +1,52 @@
 <div align="center">
 
-# Atom - a prompt-bar mascot for Antigravity
+# Atomic Neon Cat - a prompt-bar mascot for Antigravity
+
+<img src="assets/screenshots/neon-cat-states.png" alt="Atomic Neon Cat: all 19 states" width="760">
+
+<p align="center">A neon-sign cat in Cherenkov-blue glass tubes, with an electron orbiting its belly.<br>
+A fork of <a href="https://github.com/Arnav8452/atom">Atom</a> by Arnav8452 (MIT); the original skins are still included.</p>
+
+</div>
+
+### The cat's 19 states
+
+| State | What the cat does |
+| ----- | ----------------- |
+| idle | Sits, blinks, twitches an ear, electron orbits |
+| listening | Ears perked, head tilt, sound waves |
+| thinking | Looks up; thought bubble with a spinning atom |
+| typing | Pounds a neon keyboard, code glyphs fly up |
+| working | Makes biscuits on a glowing cushion (purring) |
+| exploring | Sweeps a magnifying glass |
+| running | Chases a laser dot |
+| delegating | Bats a yarn ball off-screen |
+| asking | Neon "?" sign, head tilt, paw raised |
+| watching | Tracks a neon moth |
+| done | A neon check mark draws itself |
+| happy | Purrs, floating hearts, the occasional blep |
+| dance | Rainbow disco neon, music notes (click the cat) |
+| sad | Ears flat, a tear, its own rain cloud |
+| angry | Red neon, puffed fur, hiss, steam |
+| error | Broken neon sign: flicker, sparks, hazard symbol |
+| canceled | Knocks a mug off the table, looks smug |
+| tired | Low-battery loaf, sweat drop |
+| closed | Out of quota: curled up, dimmed neon, Zzz |
+
+The neon cat is the default skin on a fresh install (desktop and CLI). `Shift + Click`
+cycles to the original Atom skins. The CLI status line uses cat-flavoured text
+("making biscuits…", "purrfect!", "out of quota · catnap zzz").
+Regenerate the sheets with `python3 tools/render_neon_cat.py` (needs Pillow; authoring only).
+
+<div align="center">
+
+## Atom - the original mascot
 
 <p align="center">
-  <img src="https://img.shields.io/github/stars/Arnav8452/atom?style=flat&logo=github" alt="GitHub stars" height="20">
+  <img src="https://img.shields.io/github/stars/the-kringel/atomic-neon-cat?style=flat&logo=github" alt="GitHub stars" height="20">
   <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" height="20">
-  <img src="https://github.com/Arnav8452/atom/actions/workflows/ci.yml/badge.svg" alt="CI" height="20">
-  <img src="https://github.com/Arnav8452/atom/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" height="20">
+  <img src="https://github.com/the-kringel/atomic-neon-cat/actions/workflows/ci.yml/badge.svg" alt="CI" height="20">
+  <img src="https://github.com/the-kringel/atomic-neon-cat/actions/workflows/codeql.yml/badge.svg" alt="CodeQL" height="20">
   <img src="https://img.shields.io/badge/Python-3%20stdlib--only-3776AB?logo=python&logoColor=white" alt="Python 3 stdlib" height="20">
   <img src="https://img.shields.io/badge/OS-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms" height="20">
 </p>
@@ -65,22 +105,22 @@ were designed by members there; see [Community & Credits](#community--credits).
 Want Antigravity to set it up for you? Copy this prompt and paste it into chat:
 
 ```text
-Install https://github.com/Arnav8452/atom for my OS and verify setup.
+Install https://github.com/the-kringel/atomic-neon-cat for my OS and verify setup.
 ```
 
 > [!TIP]
 > Make sure Antigravity is **fully quit** before launching the Atom shortcut - on **Windows/Linux** check the system tray, and on **macOS** press `Cmd+Q` (or Quit from the Dock) instead of just closing the window.
 
 - **Linux:** Plugin `~/.gemini/config/plugins/atom` · Launcher `~/.local/share/applications/antigravity.desktop`
-  - Command: `curl -fsSL https://raw.githubusercontent.com/Arnav8452/atom/main/install.sh | bash`
+  - Command: `curl -fsSL https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.sh | bash`
 - **macOS:** Plugin `~/.gemini/config/plugins/atom` · Launcher `~/Applications/Antigravity (Atom).app`
-  - Command: `curl -fsSL https://raw.githubusercontent.com/Arnav8452/atom/main/install.sh | bash`
+  - Command: `curl -fsSL https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.sh | bash`
 - **Windows:** Plugin `%USERPROFILE%\.gemini\config\plugins\atom` · Shortcut `Antigravity (Atom)` (Start Menu & Desktop)
-  - Command: `irm https://raw.githubusercontent.com/Arnav8452/atom/main/install.ps1 | iex`
+  - Command: `irm https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.ps1 | iex`
 
 **Environment overrides:** `ATOM_REPO`, `ATOM_DIR`, `ATOM_HOME` (default `~/.antigravity-atom`), `ANTIGRAVITY_BIN`, `ANTIGRAVITY_PLUGINS_DIR`. See [`AGENTS.md`](AGENTS.md) for full details.
 
-**Antigravity CLI (`agy`) users:** run `agy plugin install https://github.com/Arnav8452/atom`, then `python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py`, and restart `agy`. If desktop Atom is already installed, only the second command is needed. See [CLI.md](CLI.md).
+**Antigravity CLI (`agy`) users:** run `agy plugin install https://github.com/the-kringel/atomic-neon-cat`, then `python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py`, and restart `agy`. If desktop Atom is already installed, only the second command is needed. See [CLI.md](CLI.md).
 
 ---
 
@@ -89,13 +129,13 @@ Install https://github.com/Arnav8452/atom for my OS and verify setup.
 **Linux & macOS:**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Arnav8452/atom/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/Arnav8452/atom/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/the-kringel/atomic-neon-cat/main/install.ps1 | iex
 ```
 
 *(Prefer to inspect before running? Download `install.sh` / `install.ps1`, review it, then execute `./install.sh` or `.\install.ps1`.)*
@@ -108,19 +148,19 @@ irm https://raw.githubusercontent.com/Arnav8452/atom/main/install.ps1 | iex
 ### Git clone & local install
 
 ```bash
-git clone https://github.com/Arnav8452/atom.git atom && cd atom
+git clone https://github.com/the-kringel/atomic-neon-cat.git atom && cd atom
 ./install.sh          # Linux / macOS
 ```
 
 ```powershell
-git clone https://github.com/Arnav8452/atom.git atom; cd atom
+git clone https://github.com/the-kringel/atomic-neon-cat.git atom; cd atom
 .\install.ps1         # Windows PowerShell
 ```
 
 ### Option 3: Direct ZIP download (no Git required)
 
 1. Download the repository archive:
-   `https://github.com/Arnav8452/atom/archive/refs/heads/main.zip`
+   `https://github.com/the-kringel/atomic-neon-cat/archive/refs/heads/main.zip`
 2. Extract it to a permanent folder (e.g. `~/.local/share/antigravity-atom` or `%LOCALAPPDATA%\antigravity-atom`).
 3. Run `./install.sh` (Linux/macOS) or `.\install.ps1` (Windows) inside the extracted folder.
 
@@ -180,11 +220,11 @@ Pick one. Each needs only Python 3 and `agy`:
 
 ```bash
 # 1. Straight from GitHub (recommended)
-agy plugin install https://github.com/Arnav8452/atom
+agy plugin install https://github.com/the-kringel/atomic-neon-cat
 python3 ~/.gemini/config/plugins/atom/atom_cli_setup.py
 
 # 2. From a git clone
-git clone https://github.com/Arnav8452/atom.git
+git clone https://github.com/the-kringel/atomic-neon-cat.git
 agy plugin install ./atom
 python3 atom/atom_cli_setup.py
 
@@ -325,7 +365,7 @@ flowchart LR
 
 - **Hooks (`plugin.json` + `hooks.json`):** Runs `python3 -S -I ./atom_hook.py <Event>` on 6 lifecycle events (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`), writes per-conversation state/mood/limit JSON, and wakes the launcher via `notify.sock` (POSIX) or loopback UDP `notify.port` (Windows).
 - **In the CLI (`atom_status.py`):** `agy` runs it as its custom status line with the session state on stdin; it combines that with the same hook files and prints the bar or the big Atom. See [CLI.md](CLI.md#how-it-works).
-- **In-app rendering (`atom_launch.py` + `atom_inject.js`):** Launches Antigravity with `--remote-debugging-pipe` (POSIX) or loopback `--remote-debugging-port` (Windows), injects the `<35 KB` bootstrap, and streams WebP sprites lazily into localhost pages mounting `[data-testid="agent-input-box"]`.
+- **In-app rendering (`atom_launch.py` + `atom_inject.js`):** Launches Antigravity with `--remote-debugging-pipe` on Linux, macOS and Windows (no DevTools TCP port; `ATOM_WIN_DEVTOOLS=port` is an opt-in fallback), injects the `<35 KB` bootstrap, and streams WebP sprites lazily into localhost pages mounting `[data-testid="agent-input-box"]`.
 
 ## Project Layout
 
@@ -425,7 +465,7 @@ ideas, art, memes and testing all come from there.
 Contributions, bug reports, new animations, and extra skins are welcome!
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before opening a pull request.
-- Open a [Bug Report](https://github.com/Arnav8452/atom/issues/new?template=bug_report.yml) or [Feature Request](https://github.com/Arnav8452/atom/issues/new?template=feature_request.yml).
+- Open a [Bug Report](https://github.com/the-kringel/atomic-neon-cat/issues/new?template=bug_report.yml) or [Feature Request](https://github.com/the-kringel/atomic-neon-cat/issues/new?template=feature_request.yml).
 - Participation is governed by our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Tests

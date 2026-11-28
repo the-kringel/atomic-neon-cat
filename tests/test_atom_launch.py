@@ -418,9 +418,10 @@ class AtomBridgeTests(unittest.TestCase):
 
     def test_generated_assets_have_valid_loop_metadata(self) -> None:
         self.assertEqual(len(atom_launch.STATES), 19)
-        self.assertEqual(atom_launch.load_skin_names(), ["atom", "base-qt", "chibi", "v2", "v2-wardrobe"])
+        self.assertEqual(atom_launch.load_skin_names(), ["atom", "base-qt", "chibi", "neon-cat", "v2", "v2-wardrobe"])
         catalog = atom_launch.load_skin_catalog()
         self.assertEqual([(c["id"], c["name"], c["states"]) for c in catalog], [
+            ("neon-cat", "Atomic Neon Cat", 19),
             ("atom", "Atom", 19),
             ("base-qt", "base qt.", 19),
             ("v2", "Atom V2", 19),
@@ -429,7 +430,7 @@ class AtomBridgeTests(unittest.TestCase):
         ])
         wardrobe_entry = next(c for c in catalog if c["id"] == "v2-wardrobe")
         self.assertEqual(wardrobe_entry["variants"], ["carbon", "neon", "hydrogen", "orchestrator"])
-        asset_dirs = [ROOT / "assets" / s for s in ("atom", "base-qt", "v2", "chibi", "v2-wardrobe")]
+        asset_dirs = [ROOT / "assets" / s for s in ("neon-cat", "atom", "base-qt", "v2", "chibi", "v2-wardrobe")]
         asset_dirs.extend(ROOT / "assets" / "v2-wardrobe" / "variants" / v for v in ("neon", "hydrogen", "orchestrator"))
         for assets in asset_dirs:
             for state in atom_launch.STATES:
@@ -522,21 +523,21 @@ class AtomBridgeTests(unittest.TestCase):
             self.assertEqual(atom2.saved_skin, "atom")
 
 
-    def test_first_run_skin_is_v2(self) -> None:
+    def test_first_run_skin_is_neon_cat(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             assets = Path(tmp) / "assets"
-            for skin in ("atom", "v2"):
+            for skin in ("atom", "neon-cat", "v2"):
                 sdir = assets / skin
                 sdir.mkdir(parents=True)
                 for st in ("idle", "listening"):
                     (sdir / f"{st}.json").write_text(json.dumps({"w": 150, "h": 120, "cols": 1, "durations": [80], "loop": [0, 0]}))
                     (sdir / f"{st}.webp").write_bytes(b"RIFF\x00\x00\x00\x00WEBPVP8 ")
             atom = atom_launch.Atom(FakeCdp(), state=atom_launch.StateReader(self.home), assets_dir=assets)
-            self.assertEqual(atom_launch.FIRST_RUN_SKIN, "v2")
-            self.assertEqual(atom.first_skin, "v2")
+            self.assertEqual(atom_launch.FIRST_RUN_SKIN, "neon-cat")
+            self.assertEqual(atom.first_skin, "neon-cat")
             self.assertIsNone(atom.saved_skin)
             # The injected script uses the same first-run skin
-            self.assertIn('const FIRST_SKIN = "v2";', (atom_launch.ROOT / "atom_inject.js").read_text(encoding="utf-8"))
+            self.assertIn('const FIRST_SKIN = "neon-cat";', (atom_launch.ROOT / "atom_inject.js").read_text(encoding="utf-8"))
 
             only_atom = Path(tmp) / "only"
             (only_atom / "atom").mkdir(parents=True)
@@ -592,6 +593,88 @@ class WsCdpTests(unittest.TestCase):
         finally:
             srv_sock.close()
             cli_sock.close()
+
+
+class WindowsPipeTests(unittest.TestCase):
+    """The Windows --remote-debugging-pipe path: no TCP DevTools port."""
+
+    def test_ws_connect_refuses_non_loopback_hosts(self) -> None:
+        with self.assertRaises(OSError):
+            atom_launch.ws_connect("ws://192.0.2.10:9222/devtools/browser/x")
+
+    def test_crt_fd_block_layout(self) -> None:
+        import ctypes
+
+        width = ctypes.sizeof(ctypes.c_void_p)
+        block = atom_launch.crt_fd_block([None, None, None, 0x111, 0x222])
+        self.assertEqual(len(block), 4 + 5 + 5 * width)
+        self.assertEqual(struct.unpack("<i", block[:4])[0], 5)
+        self.assertEqual(list(block[4:9]), [0, 0, 0, 0x09, 0x09])  # FOPEN | FPIPE
+        fmt = "<5Q" if width == 8 else "<5I"
+        handles = struct.unpack(fmt, block[9:])
+        self.assertEqual(handles[3:], (0x111, 0x222))
+        self.assertEqual(handles[0], (1 << (8 * width)) - 1)  # INVALID_HANDLE_VALUE
+
+    def test_socket_cdp_round_trip_over_a_bridged_pipe(self) -> None:
+        to_r, to_w = os.pipe()
+        from_r, from_w = os.pipe()
+        cdp = atom_launch.bridge_pipe(from_r, to_w)
+        try:
+            cdp.send("Target.setDiscoverTargets", {"discover": True})
+            got = b""
+            while not got.endswith(b"\0"):
+                got += os.read(to_r, 4096)
+            self.assertEqual(json.loads(got[:-1])["method"], "Target.setDiscoverTargets")
+            os.write(from_w, json.dumps({"id": 1, "result": {}}).encode() + b"\0")
+            msgs: list = []
+            deadline = time.monotonic() + 5
+            while not msgs and time.monotonic() < deadline:
+                msgs = cdp.read() or []
+                time.sleep(0.01)
+            self.assertEqual(msgs, [{"id": 1, "result": {}}])
+            os.close(from_w)
+            deadline = time.monotonic() + 5
+            res: list | None = []
+            while res is not None and time.monotonic() < deadline:
+                res = cdp.read()
+                time.sleep(0.01)
+            self.assertIsNone(res)  # app closed its end -> channel EOF
+        finally:
+            cdp.close()
+            os.close(to_r)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only CreateProcess path")
+    def test_child_gets_devtools_pipe_on_fds_3_and_4(self) -> None:
+        # Stands in for Chromium: the C runtime maps lpReserved2 to fds 3/4.
+        child = (
+            "import os,json\n"
+            "buf=b''\n"
+            "while not buf.endswith(b'\\0'):\n"
+            "    c=os.read(3,4096)\n"
+            "    if not c: raise SystemExit(2)\n"
+            "    buf+=c\n"
+            "m=json.loads(buf[:-1])\n"
+            "os.write(4,json.dumps({'id':m['id'],'result':{'echo':m['method']}}).encode()+b'\\0')\n"
+        )
+        app, read_fd, write_fd = atom_launch.spawn_with_pipe_fds([sys.executable, "-I", "-c", child])
+        cdp = atom_launch.bridge_pipe(read_fd, write_fd)
+        try:
+            cdp.send("Browser.getVersion")
+            msgs: list = []
+            deadline = time.monotonic() + 15
+            while not msgs and time.monotonic() < deadline:
+                msgs = cdp.read() or []
+                time.sleep(0.02)
+            self.assertEqual(msgs, [{"id": 1, "result": {"echo": "Browser.getVersion"}}])
+            self.assertEqual(app.wait(15), 0)
+        finally:
+            app.terminate()
+            cdp.close()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only CreateProcess path")
+    def test_spawn_missing_binary_raises_file_not_found(self) -> None:
+        with self.assertRaises(FileNotFoundError):
+            atom_launch.spawn_with_pipe_fds([str(ROOT / "no-such-antigravity.exe")])
 
 
 class PreviewToolsTests(unittest.TestCase):

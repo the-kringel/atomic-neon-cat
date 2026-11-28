@@ -782,9 +782,9 @@ test("click plays dance one-shot even with one skin; Shift+click switches with m
   assert.equal(h2.window.__atom.state.skin, "alt");
 });
 
-test("fresh install defaults to Atom V2; a saved or injected choice still wins", () => {
-  const fresh = makeHarness({ skinNames: ["atom", "base-qt", "v2"] });
-  assert.equal(fresh.window.__atom.state.skin, "v2");
+test("fresh install defaults to the Atomic Neon Cat; a saved or injected choice still wins", () => {
+  const fresh = makeHarness({ skinNames: ["atom", "base-qt", "neon-cat", "v2"] });
+  assert.equal(fresh.window.__atom.state.skin, "neon-cat");
   fresh.window.__atom.destroy();
 
   const saved = makeHarness({ skinNames: ["atom", "v2"], initialStorage: { "atom.skin": "atom" } });

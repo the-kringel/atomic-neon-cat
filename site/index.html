@@ -149,7 +149,19 @@ h2 { font: 700 clamp(30px, 3.6vw, 46px)/1.08 var(--sans); letter-spacing: -.03em
 .card .art { display: flex; justify-content: center; align-items: flex-end; height: 150px; margin: -6px -6px 14px; }
 .card .art canvas { width: 180px; height: auto; aspect-ratio: 150 / 120; }
 .card .art img { image-rendering: pixelated; }
-.c2 { grid-column: span 2; } .c3 { grid-column: span 3; } .c4 { grid-column: span 4; }
+.c2 { grid-column: span 2; } .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; }
+.usage-card { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+.usage-demo { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 13px 0 11px; border-radius: 999px; background: linear-gradient(180deg, rgba(20, 25, 38, .96), rgba(13, 17, 26, .98)); border: 1px solid rgba(56, 189, 248, .34); box-shadow: 0 10px 28px rgba(0, 0, 0, .52), 0 0 18px rgba(56, 189, 248, .16), inset 0 1px 0 rgba(255, 255, 255, .07); font-family: var(--sans); white-space: nowrap; }
+.usage-demo .u-ico { width: 15px; height: 15px; display: grid; place-items: center; filter: drop-shadow(0 0 5px rgba(56, 189, 248, .65)); }
+.usage-demo .u-mod { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(255, 58, 182, .20); color: #67e8f9; border: 1px solid rgba(255, 58, 182, .28); }
+.usage-demo .u-sep { width: 1px; height: 13px; background: rgba(148, 163, 184, .22); }
+.usage-demo .u-m { display: inline-flex; align-items: center; gap: 7px; }
+.usage-demo .u-l { font: 600 10.5px var(--mono); color: #94a3b8; text-transform: uppercase; }
+.usage-demo .u-t { display: block; width: 64px; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, .16); overflow: hidden; }
+.usage-demo .u-f { display: block; height: 100%; border-radius: 999px; }
+.usage-demo .u-f.h5 { width: 34%; background: linear-gradient(90deg, #0ea5e9, #67e8f9); box-shadow: 0 0 8px rgba(56, 189, 248, .65); }
+.usage-demo .u-f.wk { width: 22%; background: linear-gradient(90deg, #a855f7, #ff3ab6); box-shadow: 0 0 8px rgba(255, 58, 182, .6); }
+.usage-demo .u-p { font: 600 11.5px var(--mono); color: #f1f5f9; }
 .skins-row { display: flex; gap: 6px; justify-content: center; align-items: flex-end; overflow: hidden; }
 .skins-row img { width: 118px; height: auto; aspect-ratio: 150 / 120; image-rendering: pixelated; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 12px 24px -16px rgba(0, 0, 0, .9); }
 .term-shot { border-radius: 10px; border: 1px solid var(--line); width: 100%; height: auto; display: block; margin-bottom: 16px; }
@@ -295,7 +307,8 @@ footer .fine { font: 12px var(--mono); }
   .hero .wrap, .split { grid-template-columns: 1fr; }
   .hero { padding-top: 40px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
-  .c2, .c3, .c4 { grid-column: span 2; }
+  .c2, .c3, .c4, .c6 { grid-column: span 2; }
+  .usage-card { grid-template-columns: 1fr; }
   .c1h { grid-column: span 1; }
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .credits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -309,7 +322,7 @@ footer .fine { font: 12px var(--mono); }
   .stat:nth-child(3) { border-left: 0; }
   .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .bento { grid-template-columns: 1fr; }
-  .c1h, .c2, .c3, .c4 { grid-column: auto; }
+  .c1h, .c2, .c3, .c4, .c6 { grid-column: auto; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .manga { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contrib, .fan-empty, .rules { grid-template-columns: 1fr; }
@@ -429,6 +442,31 @@ footer .fine { font: 12px var(--mono); }
         <div class="art"><div class="readout" aria-hidden="true"><div>outbound requests <b>0</b></div><div>pip packages <b>0</b></div><div>prompts on disk <b>none</b></div><div>runs on <b>stdlib</b></div></div></div>
         <h3>Local only</h3>
         <p>Python standard library, no pip installs, no telemetry, no outbound requests. Your prompts never touch disk.</p>
+      </div>
+      <div class="card c6 usage-card rv">
+        <div>
+          <h3>Gemini 5h &amp; weekly Usage HUD</h3>
+          <p>An Atomic Neon capsule anchored opposite Atom on the prompt bar. Tracks rolling 5-hour and 7-day usage with a glowing Gemini sparkle, auto-calibrates on quota hits, flips sides automatically if you move Atom, and opens a per-model breakdown on click.</p>
+        </div>
+        <div class="usage-demo" aria-hidden="true">
+          <span class="u-ico">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <defs>
+                <linearGradient id="site-gem" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#67e8f9"/>
+                  <stop offset="50%" stop-color="#38bdf8"/>
+                  <stop offset="100%" stop-color="#ff3ab6"/>
+                </linearGradient>
+              </defs>
+              <path d="M12 1.5C12.7 7.6 16.4 11.3 22.5 12C16.4 12.7 12.7 16.4 12 22.5C11.3 16.4 7.6 12.7 1.5 12C7.6 11.3 11.3 7.6 12 1.5Z" fill="url(#site-gem)"/>
+            </svg>
+          </span>
+          <span class="u-mod">G4 Neon Medium</span>
+          <span class="u-sep"></span>
+          <span class="u-m"><span class="u-l">5h</span><span class="u-t"><span class="u-f h5"></span></span><span class="u-p">34%</span></span>
+          <span class="u-sep"></span>
+          <span class="u-m"><span class="u-l">7d</span><span class="u-t"><span class="u-f wk"></span></span><span class="u-p">22%</span></span>
+        </div>
       </div>
       <a class="card c3 rv" href="#cli">
         <img class="term-shot" src="cli/cli-bar.png" width="882" height="112" loading="lazy" alt="Atom's one-line status bar in Antigravity CLI showing 'purrfect!' with a happy face">

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INJECT_SRC = fs.readFileSync(path.join(ROOT, "atom_inject.js"), "utf8");
 const LAB_SRC = fs.readFileSync(path.join(ROOT, "atom_lab.js"), "utf8");
+const USAGE_SRC = fs.readFileSync(path.join(ROOT, "atom_usage.js"), "utf8");
 
 function makeHarness({
   withPromptBox = true,
@@ -103,8 +104,16 @@ function makeHarness({
         if (sel === "canvas") return root._canvas || (root._canvas = new MockElement("canvas"));
         if (sel === "#hit") return root._hit || (root._hit = new MockElement("div"));
         if (root._q[sel]) return root._q[sel];
-        if ([".menu", ".backdrop", ".closeBtn", ".doneBtn", ".search", ".grid"].includes(sel)) {
-          const el = new MockElement(sel.includes("Btn") ? "button" : sel === ".search" ? "input" : "div");
+        if ([
+          ".menu", ".backdrop", ".closeBtn", ".doneBtn", ".search", ".grid",
+          ".wrap", ".bar", ".pop", ".model", ".src", ".mlist", ".hbtn",
+          '[data-f="h5"]', '[data-f="wk"]', '[data-p="h5"]', '[data-p="wk"]',
+          '[data-pf="h5"]', '[data-pf="wk"]', '[data-r="h5"]', '[data-r="wk"]',
+          '[data-cap="h5"]', '[data-cap="weekly"]',
+        ].includes(sel)) {
+          const el = new MockElement(
+            sel.includes("Btn") || sel === ".hbtn" ? "button" : (sel === ".search" || sel.includes("data-cap") ? "input" : "div")
+          );
           root._q[sel] = el;
           return el;
         }
@@ -402,6 +411,10 @@ function makeHarness({
       );
       vm.runInNewContext(labCode, windowObj);
       return docEl.children.find((c) => c.id === "atom-lab") || null;
+    },
+    mountUsage: () => {
+      vm.runInNewContext(USAGE_SRC, windowObj);
+      return docEl.children.find((c) => c.id === "atom-usage") || null;
     },
     storage,
     advance,
@@ -1337,7 +1350,7 @@ test("right-click opens lazy context menu, toggles side, and opens Atom Lab to s
   assert.equal(labHost.style.display, "block");
   const menuEl = labHost.shadow.querySelector(".menu");
   assert.equal(menuEl.style.display, "flex");
-  assert.equal(menuEl.children.length, 3);
+  assert.equal(menuEl.children.length, 4);
 
   // Clicking "Move to Left" updates alignment and closes the menu
   const alignBtn = menuEl.children[2];
@@ -1686,4 +1699,37 @@ test("vector drawCurtain renders curved billowing velvet pleats, brass rings, an
   assert.ok(holding.quads.length > closing.quads.length - 4, "expected curved pleats + 4-point star sparkles while holding");
 
   h.window.__atom.destroy();
+});
+
+test("Atomic Neon Usage HUD mounts opposite Atom, renders 5h/7d usage, and toggles cleanly", async () => {
+  const h = makeHarness({ skinNames: ["atom"] });
+  await h.window.__atom.__loadSkin("atom", fakeSkinPayload());
+  await h.advance(30);
+
+  const usageHost = h.mountUsage();
+  assert.ok(usageHost, "expected #atom-usage host to mount");
+  assert.equal(usageHost.style.display, "block");
+  // Atom defaults to right, so Usage HUD anchors on the left edge of prompt bar (left=100 + 14 = 114)
+  assert.match(usageHost.style.transform, /^translate\(114px,/);
+
+  h.window.__atom.setUsage({
+    h5: { count: 24, cap: 100, pct: 24, resetsAt: Math.floor(Date.now() / 1000) + 7200, limited: false },
+    weekly: { count: 90, cap: 500, pct: 18, resetsAt: Math.floor(Date.now() / 1000) + 86400 * 3, limited: false },
+    activeModel: "Gemini 4 Neon Medium",
+    source: "tracked",
+    models: [{ key: "gemini-4-neon-medium", name: "Gemini 4 Neon Medium", h5: 24, weekly: 90, limited: false, until: 0 }],
+  });
+  const shadow = usageHost.shadow;
+  assert.equal(shadow.querySelector('[data-p="h5"]').textContent, "24%");
+  assert.equal(shadow.querySelector('[data-p="wk"]').textContent, "18%");
+  assert.equal(shadow.querySelector(".model").dataset.v, "neon");
+
+  // Moving Atom to left flips Usage HUD to the right side so they never overlap
+  h.triggerHitClick({ altKey: true });
+  assert.equal(h.window.__atom.state.align, "left");
+  assert.doesNotMatch(usageHost.style.transform, /^translate\(114px,/);
+
+  // Destroy removes #atom-usage cleanly
+  h.window.__atom.destroy();
+  assert.equal(usageHost.isConnected, false);
 });

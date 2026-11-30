@@ -74,6 +74,7 @@ were designed by members there; see [Community & Credits](#community--credits).
 - **19 animated states:** Code-generated `150×120` lossless WebP sprite sheets with 60fps `140 ms` crossfades and a `1.2 s` minimum dwell so rapid tool steps don't flicker.
 - **Sustained moods (`angry` & `sad`):** Frustration or insults tint Atom red/blue with tilted `\ /` or `/ \` eyes across every working animation until the reply finishes.
 - **Quota sleep & wake:** Sleeps (`Zzz`) when the active model hits its 5-hour or weekly quota limit, and wakes immediately when you switch models.
+- **Gemini Usage HUD (5h & Weekly):** An Atomic Neon capsule anchored opposite Atom on the prompt bar with a glowing Gemini sparkle, active model pill, rolling **5h** (cyan) and **7d** (magenta) meters, auto-calibrating quota caps, and a click-to-expand per-model breakdown popover.
 - **Responsive sizing:** Scales to 9% of the prompt bar width (72–132 px) and tracks sidebar/layout changes automatically.
 
 ### Quick Controls
@@ -81,8 +82,10 @@ were designed by members there; see [Community & Credits](#community--credits).
 | Action | What it does |
 | ------ | ------------ |
 | **Click** | Makes Atom **dance** (when calm and awake) |
-| **`Alt + Click`** | Moves Atom between the **left** and **right** side of the prompt bar |
+| **Right-click** | Opens the menu: **Atom Lab**, **Dance**, **Move to Left/Right**, and **Usage HUD (`On`/`Off`)** |
+| **`Alt + Click`** | Moves Atom between the **left** and **right** side of the prompt bar (the Usage HUD flips opposite) |
 | **`Shift + Click`** | Switches skins (when multiple folders exist in `assets/`) |
+| **Click Usage HUD** | Opens the 5h/weekly detail popover with reset timers, per-model breakdown, and cap calibration |
 
 ## Contents
 
@@ -364,9 +367,9 @@ flowchart LR
     State -- "state + mood + limits" --> Status["atom_status.py (agy status line)"]
 ```
 
-- **Hooks (`plugin.json` + `hooks.json`):** Runs `python3 -S -I ./atom_hook.py <Event>` on 6 lifecycle events (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`), writes per-conversation state/mood/limit JSON, and wakes the launcher via `notify.sock` (POSIX) or loopback UDP `notify.port` (Windows).
+- **Hooks (`plugin.json` + `hooks.json`):** Runs `python3 -S -I ./atom_hook.py <Event>` on 6 lifecycle events (`SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, `PostInvocation`, `Stop`), writes per-conversation state/mood/limit/usage JSON (timestamps and model names only — never prompts or secrets), and wakes the launcher via `notify.sock` (POSIX) or loopback UDP `notify.port` (Windows).
 - **In the CLI (`atom_status.py`):** `agy` runs it as its custom status line with the session state on stdin; it combines that with the same hook files and prints the bar or the big Atom. See [CLI.md](CLI.md#how-it-works).
-- **In-app rendering (`atom_launch.py` + `atom_inject.js`):** Launches Antigravity with `--remote-debugging-pipe` on Linux, macOS and Windows (no DevTools TCP port; `ATOM_WIN_DEVTOOLS=port` is an opt-in fallback), injects the `<35 KB` bootstrap, and streams WebP sprites lazily into localhost pages mounting `[data-testid="agent-input-box"]`.
+- **In-app rendering (`atom_launch.py` + `atom_inject.js` + `atom_usage.js`):** Launches Antigravity with `--remote-debugging-pipe` on Linux, macOS and Windows (no DevTools TCP port; `ATOM_WIN_DEVTOOLS=port` is an opt-in fallback), injects the `<36 KB` bootstrap, and lazily loads WebP sprites, Atom Lab (`atom_lab.js`), and the Atomic Neon Usage HUD (`atom_usage.js`) into localhost pages mounting `[data-testid="agent-input-box"]`.
 
 ## Project Layout
 
@@ -378,7 +381,8 @@ plugin.json, hooks.json         Antigravity plugin manifest & lifecycle hooks
 atom_hook.py                    hook -> state/mood/limit files (stdlib, ~20 ms per event)
 atom_launch.py                  cross-platform launcher & CDP injector (Linux/macOS/Windows)
 atom_inject.js                  in-app mascot renderer, 60fps crossfades, mood & limit sync
-atom_lab.js                     Atom Lab: in-app skin & state playground
+atom_lab.js                     Atom Lab: in-app skin & state playground + right-click menu
+atom_usage.js                   Atomic Neon Usage HUD: 5h & weekly Gemini usage bar + popover
 atom_status.py                  Antigravity CLI status line: bar & big Atom, skins (stdlib)
 atom_cli_setup.py               turns the CLI status line + atom-toggle on/off (stdlib)
 CLI.md                          Atom for Antigravity CLI guide

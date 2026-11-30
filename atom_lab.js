@@ -161,6 +161,7 @@
     const mLab = mkMenuBtn("Atom Lab", String(list.length));
     const mDance = mkMenuBtn("Dance");
     const mAlign = mkMenuBtn("Move to Left");
+    const mUsage = mkMenuBtn("Usage HUD", "On");
 
     if (list.length > 6 && searchInput) {
       searchInput.hidden = false;
@@ -377,6 +378,9 @@
       menuOpen = true;
       mDance.b.disabled = !bridge.canDance();
       mAlign.left.textContent = bridge.getAlign() === "left" ? "Move to Right" : "Move to Left";
+      if (mUsage.b.lastChild && mUsage.b.lastChild.className === "mb") {
+        mUsage.b.lastChild.textContent = bridge.isUsageVisible?.() ? "On" : "Off";
+      }
       const vw = window.innerWidth || document.documentElement?.clientWidth || 1280;
       const vh = window.innerHeight || document.documentElement?.clientHeight || 800;
       let px = x, py = y;
@@ -442,6 +446,7 @@
     mLab.b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); open(); });
     mDance.b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); bridge.dance(); });
     mAlign.b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); bridge.toggleAlign(); });
+    mUsage.b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); bridge.toggleUsage?.(); });
 
     if (searchInput) {
       searchInput.addEventListener("input", () => {

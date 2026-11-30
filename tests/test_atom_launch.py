@@ -1033,3 +1033,55 @@ class LinuxAppBinaryTests(unittest.TestCase):
         self.assertEqual(atom_launch._linux_app_binary(), "/opt/Antigravity/antigravity")  # not found: default
         real = self._exe(self.home / "Antigravity-2.30" / "Antigravity")
         self.assertEqual(atom_launch._linux_app_binary(), str(real))
+
+
+class UsageInfoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self._tmp.name)
+        self.reader = atom_launch.StateReader(home=self.home)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_usage_info_rolling_windows_limits_and_synced(self) -> None:
+        now = time.time()
+        (self.home / "usage.json").write_text(json.dumps({
+            "events": [
+                {"ts": now - 100, "model": "gemini-4-neon", "name": "Gemini 4 Neon"},
+                {"ts": now - 200, "model": "gemini-4-neon", "name": "Gemini 4 Neon"},
+                {"ts": now - 6 * 3600, "model": "gemini-3-pro", "name": "Gemini 3 Pro"},
+                {"ts": now - 8 * 86400, "model": "gemini-old", "name": "Gemini Old"},
+            ],
+            "caps": {"h5": 20, "weekly": 100},
+        }), encoding="utf-8")
+        (self.home / "limits.json").write_text(json.dumps({
+            "activeModel": "Gemini 4 Neon",
+            "activeKey": "gemini-4-neon",
+            "models": {},
+        }), encoding="utf-8")
+
+        info = self.reader.usage_info(force=True)
+        self.assertEqual(info["h5"]["count"], 2)
+        self.assertEqual(info["h5"]["pct"], 10)
+        self.assertEqual(info["weekly"]["count"], 3)
+        self.assertEqual(info["weekly"]["pct"], 3)
+        self.assertEqual(info["source"], "tracked")
+        self.assertEqual(len(info["models"]), 2)
+
+        # Fresh synced values take precedence over tracked estimates
+        (self.home / "usage.json").write_text(json.dumps({
+            "events": [],
+            "caps": {"h5": 20, "weekly": 100},
+            "synced": {
+                "h5": {"pct": 64, "resetsAt": int(now + 3600), "ts": now},
+                "weekly": {"pct": 28, "resetsAt": int(now + 86400), "ts": now},
+            },
+        }), encoding="utf-8")
+        synced = self.reader.usage_info(force=True)
+        self.assertEqual(synced["source"], "synced")
+        self.assertEqual(synced["h5"]["pct"], 64)
+        self.assertEqual(synced["weekly"]["pct"], 28)
+
+        # build_usage_script produces non-empty JS
+        self.assertIn("__mountUsage", atom_launch.build_usage_script())

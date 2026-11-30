@@ -502,6 +502,44 @@ class HookLifecycleTests(unittest.TestCase):
         self.assertNotIn("claude-sonnet-4-5", lim["models"])
         self.assertIn("gemini-3-pro", lim["models"])
 
+    def test_usage_tracking_pruning_privacy_and_calibration(self) -> None:
+        usage_path = Path(self.tmp.name) / "usage.json"
+        # Seed an old (>7d) event that should be pruned on next write
+        old_ts = atom_hook.time.time() - atom_hook.WEEKLY_LIMIT_TTL_SEC - 120
+        usage_path.write_text(json.dumps({
+            "events": [{"ts": old_ts, "model": "gemini-old", "name": "Gemini Old"}],
+            "caps": {"h5": 100, "weekly": 500},
+        }), encoding="utf-8")
+
+        for i in range(6):
+            self._run_main({
+                "hookEventName": "PreInvocation",
+                "conversationId": "c-use",
+                "modelName": "Gemini 4 Neon Medium",
+                "invocationNum": i,
+                "lastUserInput": "SUPER_SECRET_PROMPT_TOKEN_12345",
+            })
+
+        raw_text = usage_path.read_text(encoding="utf-8")
+        self.assertNotIn("SUPER_SECRET_PROMPT_TOKEN_12345", raw_text)
+        usage = json.loads(raw_text)
+        self.assertEqual(len(usage["events"]), 6)
+        self.assertEqual(usage["events"][-1]["model"], "gemini-4-neon-medium")
+        self.assertEqual(usage["caps"]["h5"], 100)
+
+        # Hitting a 5h quota limit with >=5 recent invocations auto-calibrates h5 cap
+        self._run_main({
+            "hookEventName": "Stop",
+            "conversationId": "c-use",
+            "modelName": "Gemini 4 Neon Medium",
+            "terminationReason": "QUOTA_EXCEEDED",
+            "error": "You have reached the 5-hour quota limit",
+        })
+        usage = json.loads(usage_path.read_text(encoding="utf-8"))
+        self.assertEqual(usage["caps"]["h5"], 6)
+        self.assertEqual(usage["hits"][-1]["window"], "5h")
+        self.assertFalse((Path(self.tmp.name) / "usage.lock").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

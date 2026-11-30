@@ -57,6 +57,9 @@
   let syncedSkin = null;
   let labApi = null;
   let labReq = null;
+  let usageApi = null;
+  let usageData = null;
+  let lastPlace = null;
   let menuPt = null;
   const closeBmp = (b) => b?.close?.();
   const yieldToMain = () => new Promise((r) => {
@@ -891,6 +894,7 @@
 
   function hideHost() {
     curtain = null;
+    usageApi?.hide();
     if (labApi) labApi.closeMenu();
     else if (labReq === "menu") labReq = null;
     if (host.style.display !== "none") {
@@ -976,6 +980,8 @@
     }
     const wasHidden = host.style.display === "none";
     host.style.display = "block";
+    lastPlace = [r, topAnchor, width];
+    usageApi?.place(r, topAnchor, width, align);
     if (wasHidden) {
       draw();
       scheduleTick();
@@ -1017,11 +1023,23 @@
         host, skinNames, getSkin: () => skin, selectSkin: setSkin,
         getAlign: () => align, toggleAlign, canDance: () => !(moodBlocksDance() || limitSleep),
         dance: triggerDance, getSheet: (n, st) => (sheets[n] && (sheets[n][st] || sheets[n].idle)) || null,
+        toggleUsage: () => usageApi?.toggle?.(), isUsageVisible: () => Boolean(usageApi?.isVisible?.()),
         onClose: () => { if (labReq === "lab") labReq = null; },
       });
       if (!labApi) return;
       if (labReq === "lab") { labReq = null; labApi.open(); }
       else if (labReq === "menu") { labReq = null; labApi.openMenu(menuPt?.[0], menuPt?.[1]); }
+    },
+    __mountUsage(f) {
+      if (destroyed || typeof f !== "function") return;
+      usageApi?.destroy();
+      usageApi = f({ getModel: () => uiModel || hookModel, readStorage, writeStorage });
+      if (usageData) usageApi?.setUsage(usageData);
+      if (lastPlace && host.style.display !== "none") usageApi?.place(...lastPlace, align);
+    },
+    setUsage(d) {
+      usageData = d;
+      usageApi?.setUsage(d);
     },
     setBase(state) {
       if (state === base) {
@@ -1103,27 +1121,17 @@
       limitSleep = false;
       labReq = null;
       if (labApi) { labApi.destroy(); labApi = null; }
+      if (usageApi) { usageApi.destroy(); usageApi = null; }
       cancelTick();
-      if (placeTimer) { clearTimeout(placeTimer); placeTimer = 0; }
-      if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; }
-      if (listenTimer) { clearTimeout(listenTimer); listenTimer = 0; }
-      if (dwellTimer) { clearTimeout(dwellTimer); dwellTimer = 0; }
-      if (limitScanTimer) { clearTimeout(limitScanTimer); limitScanTimer = 0; }
-      if (waitObserver) { waitObserver.disconnect(); waitObserver = null; }
-      if (domObserver) { domObserver.disconnect(); domObserver = null; }
-      if (footerObserver) { footerObserver.disconnect(); footerObserver = null; }
-      if (barResizeObserver) barResizeObserver.disconnect();
+      for (const t of [placeTimer, waitTimer, listenTimer, dwellTimer, limitScanTimer]) if (t) clearTimeout(t);
+      placeTimer = waitTimer = listenTimer = dwellTimer = limitScanTimer = 0;
+      for (const o of [waitObserver, domObserver, footerObserver, barResizeObserver]) o?.disconnect();
+      waitObserver = domObserver = footerObserver = null;
       observedBar = null;
       observedNodes = [];
-      document.removeEventListener("DOMContentLoaded", onReadyCheck);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", schedulePlace, { capture: true });
-      window.removeEventListener("transitionend", schedulePlace);
-      document.removeEventListener("focusin", place);
-      document.removeEventListener("click", scheduleLimitScan, { capture: true });
-      document.removeEventListener("input", onPromptInput, { capture: true });
-      document.removeEventListener("keydown", onPromptInput, { capture: true });
-      document.removeEventListener("visibilitychange", onVisibilityChange);
+      const rm = (t, ev, fn, o) => t.removeEventListener(ev, fn, o);
+      rm(document, "DOMContentLoaded", onReadyCheck);
+      for (const [t, ev, fn, o] of EVS) rm(t, ev, fn, o);
       for (const own of Object.values(sheets)) {
         for (const entry of Object.values(own)) {
           if (!entry) continue;
@@ -1171,17 +1179,23 @@
     if (!destroyed && !activated && hasPromptBox()) activate();
   }
 
+  const EVS = [
+    [window, "resize", place, { passive: true }],
+    [window, "scroll", schedulePlace, { capture: true, passive: true }],
+    [window, "transitionend", schedulePlace, { passive: true }],
+    [document, "focusin", place, { passive: true }],
+    [document, "click", scheduleLimitScan, { capture: true, passive: true }],
+    [document, "input", onPromptInput, { capture: true, passive: true }],
+    [document, "keydown", onPromptInput, { capture: true, passive: true }],
+    [document, "visibilitychange", onVisibilityChange],
+  ];
+
   function activate() {
     if (destroyed || activated) return;
     activated = true;
-    if (waitObserver) {
-      waitObserver.disconnect();
-      waitObserver = null;
-    }
-    if (waitTimer) {
-      clearTimeout(waitTimer);
-      waitTimer = 0;
-    }
+    waitObserver?.disconnect();
+    waitObserver = null;
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; }
     document.removeEventListener("DOMContentLoaded", onReadyCheck);
     mount();
     domObserver = new MutationObserver(() => {
@@ -1190,14 +1204,7 @@
       scheduleLimitScan();
     });
     domObserver.observe(document.documentElement || document, { childList: true });
-    window.addEventListener("resize", place, { passive: true });
-    window.addEventListener("scroll", schedulePlace, { capture: true, passive: true });
-    window.addEventListener("transitionend", schedulePlace, { passive: true });
-    document.addEventListener("focusin", place, { passive: true });
-    document.addEventListener("click", scheduleLimitScan, { capture: true, passive: true });
-    document.addEventListener("input", onPromptInput, { capture: true, passive: true });
-    document.addEventListener("keydown", onPromptInput, { capture: true, passive: true });
-    document.addEventListener("visibilitychange", onVisibilityChange);
+    for (const [t, ev, fn, o] of EVS) t.addEventListener(ev, fn, o);
     scanQuotaDom(false);
   }
 

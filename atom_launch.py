@@ -99,6 +99,11 @@ TYPING_STALE_SEC = 180      # typing/reading/asking stuck this long -> ignored
 THINKING_STALE_SEC = 20 * 60
 PRUNE_AFTER_SEC = 24 * 3600
 MTIME_GUARD_SEC = 0.05
+USAGE_H5_SEC = 5 * 3600
+USAGE_WEEKLY_SEC = 7 * 24 * 3600
+USAGE_SYNC_TTL_SEC = 15 * 60
+USAGE_DEFAULT_H5_CAP = 100
+USAGE_DEFAULT_WEEKLY_CAP = 500
 FIRST_RUN_SKIN = "neon-cat"  # skin shown until the user picks one (must match FIRST_SKIN in atom_inject.js)
 HUB_URL = re.compile(r"^https?://(127\.0\.0\.1|localhost):\d+/")
 
@@ -298,6 +303,8 @@ class StateReader:
         self._emotion_data: dict = {}
         self._limits_sig: tuple[int, int] | None = None
         self._limits_data: dict = {}
+        self._usage_sig: tuple[int, int] | None = None
+        self._usage_data: dict = {}
 
     def _read_cached_json(
         self, path: Path, sig_attr: str, data_attr: str, now: float, force: bool = False
@@ -319,6 +326,9 @@ class StateReader:
 
     def _read_limits(self, now: float, force: bool = False) -> dict:
         return self._read_cached_json(self.home / "limits.json", "_limits_sig", "_limits_data", now, force=force)
+
+    def _read_usage(self, now: float, force: bool = False) -> dict:
+        return self._read_cached_json(self.home / "usage.json", "_usage_sig", "_usage_data", now, force=force)
 
     def _scan_convs(
         self, now: float, force: bool = False
@@ -458,6 +468,153 @@ class StateReader:
             "activeModel": active_model,
             "activeLimited": active_limited,
             "limitedModels": limited_models,
+        }
+
+    def usage_info(self, force: bool = False) -> dict:
+        """Rolling 5-hour and weekly usage metrics combined with active quota limits."""
+        now = time.time()
+        usage = self._read_usage(now, force=force)
+        limits = self._read_limits(now, force=force)
+
+        raw_caps = usage.get("caps") if isinstance(usage.get("caps"), dict) else {}
+        try:
+            h5_cap = max(1, int(raw_caps.get("h5", USAGE_DEFAULT_H5_CAP)))
+        except (TypeError, ValueError):
+            h5_cap = USAGE_DEFAULT_H5_CAP
+        try:
+            w_cap = max(1, int(raw_caps.get("weekly", USAGE_DEFAULT_WEEKLY_CAP)))
+        except (TypeError, ValueError):
+            w_cap = USAGE_DEFAULT_WEEKLY_CAP
+
+        cutoff_5h = now - USAGE_H5_SEC
+        cutoff_w = now - USAGE_WEEKLY_SEC
+        h5_count = 0
+        w_count = 0
+        h5_oldest = 0.0
+        w_oldest = 0.0
+        by_model: dict[str, dict] = {}
+
+        raw_events = usage.get("events")
+        if isinstance(raw_events, list):
+            for ev in raw_events:
+                if not isinstance(ev, dict):
+                    continue
+                try:
+                    ts = float(ev.get("ts", 0))
+                except (TypeError, ValueError):
+                    continue
+                if ts < cutoff_w:
+                    continue
+                w_count += 1
+                if not w_oldest or ts < w_oldest:
+                    w_oldest = ts
+                in_5h = ts >= cutoff_5h
+                if in_5h:
+                    h5_count += 1
+                    if not h5_oldest or ts < h5_oldest:
+                        h5_oldest = ts
+                mkey = str(ev.get("model") or "gemini")
+                mname = str(ev.get("name") or mkey)
+                rec = by_model.get(mkey)
+                if rec is None:
+                    rec = {"key": mkey, "name": mname, "h5": 0, "weekly": 0, "limited": False, "until": 0}
+                    by_model[mkey] = rec
+                elif mname and rec["name"] == mkey:
+                    rec["name"] = mname
+                rec["weekly"] += 1
+                if in_5h:
+                    rec["h5"] += 1
+
+        active_model = str(limits.get("activeModel") or "")
+        active_key = str(limits.get("activeKey") or "")
+        h5_limited = False
+        w_limited = False
+        h5_limit_until = 0
+        w_limit_until = 0
+
+        raw_lim_models = limits.get("models")
+        if isinstance(raw_lim_models, dict):
+            for key, entry in raw_lim_models.items():
+                if not isinstance(entry, dict) or not entry.get("limited"):
+                    continue
+                try:
+                    until = float(entry.get("until", 0))
+                except (TypeError, ValueError):
+                    until = 0.0
+                if until <= now:
+                    continue
+                name = str(entry.get("name") or key)
+                rec = by_model.get(key)
+                if rec is None:
+                    rec = {"key": key, "name": name, "h5": 0, "weekly": 0, "limited": True, "until": int(until)}
+                    by_model[key] = rec
+                else:
+                    rec["limited"] = True
+                    rec["until"] = int(until)
+                if not active_key or key == active_key or (active_model and name.lower() == active_model.lower()):
+                    if until - now > USAGE_H5_SEC + 3600:
+                        w_limited = True
+                        w_limit_until = max(w_limit_until, int(until))
+                    else:
+                        h5_limited = True
+                        h5_limit_until = max(h5_limit_until, int(until))
+
+        h5_pct = 100 if h5_limited else min(99, round(h5_count * 100 / h5_cap))
+        w_pct = 100 if w_limited else min(99, round(w_count * 100 / w_cap))
+        h5_resets = h5_limit_until if h5_limited else (int(h5_oldest + USAGE_H5_SEC) if h5_oldest else 0)
+        w_resets = w_limit_until if w_limited else (int(w_oldest + USAGE_WEEKLY_SEC) if w_oldest else 0)
+        source = "limit" if (h5_limited or w_limited) else "tracked"
+
+        synced = usage.get("synced")
+        if isinstance(synced, dict):
+            s5 = synced.get("h5")
+            sw = synced.get("weekly")
+            if isinstance(s5, dict):
+                try:
+                    sts = float(s5.get("ts", 0))
+                    spct = float(s5.get("pct", -1))
+                    if now - sts <= USAGE_SYNC_TTL_SEC and 0 <= spct <= 100:
+                        h5_pct = round(spct)
+                        if s5.get("resetsAt"):
+                            h5_resets = int(float(s5["resetsAt"]))
+                        source = "synced"
+                except (TypeError, ValueError):
+                    pass
+            if isinstance(sw, dict):
+                try:
+                    sts = float(sw.get("ts", 0))
+                    spct = float(sw.get("pct", -1))
+                    if now - sts <= USAGE_SYNC_TTL_SEC and 0 <= spct <= 100:
+                        w_pct = round(spct)
+                        if sw.get("resetsAt"):
+                            w_resets = int(float(sw["resetsAt"]))
+                        source = "synced"
+                except (TypeError, ValueError):
+                    pass
+
+        models_list = sorted(
+            by_model.values(),
+            key=lambda m: (-int(m["limited"]), -int(m["h5"]), -int(m["weekly"]), str(m["name"])),
+        )[:8]
+
+        return {
+            "h5": {
+                "count": h5_count,
+                "cap": h5_cap,
+                "pct": h5_pct,
+                "resetsAt": h5_resets,
+                "limited": h5_limited,
+            },
+            "weekly": {
+                "count": w_count,
+                "cap": w_cap,
+                "pct": w_pct,
+                "resetsAt": w_resets,
+                "limited": w_limited,
+            },
+            "activeModel": active_model,
+            "source": source,
+            "models": models_list,
         }
 
     def snapshot(self, force: bool = False) -> tuple[str, str | None, tuple[str, float] | None]:
@@ -779,6 +936,12 @@ def build_lab_script(assets_dir: Path | None = None) -> str:
     return _compact_js(ROOT / "atom_lab.js").replace(
         "__ATOM_SKIN_CATALOG__", json.dumps(catalog), 1
     )
+
+
+def build_usage_script() -> str:
+    """atom_usage.js compacted for lazy CDP injection."""
+    path = ROOT / "atom_usage.js"
+    return _compact_js(path) if path.is_file() else ""
 
 
 # --- DevTools transports (pipe on POSIX, WebSocket on Windows) ---------------
@@ -1313,6 +1476,7 @@ class Atom:
         self.first_skin = FIRST_RUN_SKIN if FIRST_RUN_SKIN in self.skin_names else (self.skin_names[0] if self.skin_names else "atom")
         self.script = build_bootstrap_script(self.skin_names, default_skin=self.saved_skin)
         self.lab_script = build_lab_script(assets_dir)
+        self.usage_script = build_usage_script()
         self.sessions: dict[str, str] = {}   # targetId -> sessionId
         self.session_skin: dict[str, str] = {}
         self.session_variant: dict[str, str | None] = {}
@@ -1321,6 +1485,7 @@ class Atom:
         self.preview_loaded: dict[str, set[tuple[str, str]]] = {}
         self.ready_sessions: set[str] = set()
         self.lab_sessions: set[str] = set()
+        self.usage_sessions: set[str] = set()
         self.session_doc: dict[str, object] = {}       # sessionId -> performance.timeOrigin
         self.newdoc_script_ids: dict[str, str] = {}    # sessionId -> addScriptToEvaluateOnNewDocument id
         self.probing_sessions: set[str] = set()
@@ -1331,6 +1496,7 @@ class Atom:
         self.sent_mood: str | None = None
         self.sent_reaction: float | None = None
         self.sent_limit: tuple[bool, str, tuple[str, ...]] = (False, "", ())
+        self.sent_usage: str = ""
         self.last_hook_model: str = ""
         self.last_preload = 0.0
 
@@ -1359,6 +1525,7 @@ class Atom:
     def _drop_session(self, sid: str) -> None:
         self.ready_sessions.discard(sid)
         self.lab_sessions.discard(sid)
+        self.usage_sessions.discard(sid)
         self.probing_sessions.discard(sid)
         self.loading_sessions.pop(sid, None)
         self.last_resync.pop(sid, None)
@@ -1374,6 +1541,7 @@ class Atom:
         """Forget what was pushed into a page that has since reloaded."""
         self.ready_sessions.discard(sid)
         self.lab_sessions.discard(sid)
+        self.usage_sessions.discard(sid)
         self.loading_sessions.pop(sid, None)
         self.session_skin.pop(sid, None)
         self.session_variant.pop(sid, None)
@@ -1673,6 +1841,18 @@ class Atom:
                 self.lab_sessions.add(session)
                 self.last_preload = now_mono
                 return
+            if self.usage_script and session not in self.usage_sessions:
+                usage = self.state.usage_info()
+                usage_json = json.dumps(usage, sort_keys=True, separators=(",", ":"))
+                self.cdp.send(
+                    "Runtime.evaluate",
+                    {"expression": f"{self.usage_script};window.__atom&&__atom.setUsage({usage_json})"},
+                    session,
+                )
+                self.usage_sessions.add(session)
+                self.sent_usage = usage_json
+                self.last_preload = now_mono
+                return
             for st in PRELOAD_ORDER:
                 if st not in loaded and self.get_state_payload(skin, st, variant=variant) is not None:
                     self.ensure_state(session, skin, st, variant=variant)
@@ -1713,6 +1893,18 @@ class Atom:
             )
             self.sent_limit = lim_key
             changed = True
+        if self.usage_sessions:
+            usage = self.state.usage_info(force=force)
+            usage_json = json.dumps(usage, sort_keys=True, separators=(",", ":"))
+            if usage_json != self.sent_usage:
+                for session in list(self.usage_sessions):
+                    self.cdp.send(
+                        "Runtime.evaluate",
+                        {"expression": f"window.__atom&&__atom.setUsage({usage_json})"},
+                        session,
+                    )
+                self.sent_usage = usage_json
+                changed = True
         if reaction and reaction[1] != self.sent_reaction:
             self.eval_all(
                 f"window.__atom&&__atom.react({json.dumps(reaction[0])},{json.dumps(reaction[1])})",

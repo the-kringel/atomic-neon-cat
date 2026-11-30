@@ -182,11 +182,14 @@ def is_quota_error(term: str, error: object, tool: bool = False) -> bool:
 
 LIMITS_LOCK_WAIT_SEC = 0.4   # well inside WATCHDOG_SEC; then write anyway (fail open)
 LIMITS_LOCK_STALE_SEC = 5.0  # a lock this old belongs to a hook that died
+USAGE_MAX_EVENTS = 4000
+USAGE_DEFAULT_H5_CAP = 100
+USAGE_DEFAULT_WEEKLY_CAP = 500
 
 
-def _acquire_limits_lock(home: str) -> str | None:
-    """Best-effort cross-process lock for the limits.json read-modify-write."""
-    path = os.path.join(home, "limits.lock")
+def _acquire_file_lock(home: str, name: str) -> str | None:
+    """Best-effort cross-process lock for read-modify-write state files."""
+    path = os.path.join(home, name)
     deadline = time.monotonic() + LIMITS_LOCK_WAIT_SEC
     while True:
         try:
@@ -205,6 +208,99 @@ def _acquire_limits_lock(home: str) -> str | None:
         if time.monotonic() >= deadline:
             return None
         time.sleep(0.01)
+
+
+def _acquire_limits_lock(home: str) -> str | None:
+    """Best-effort cross-process lock for the limits.json read-modify-write."""
+    return _acquire_file_lock(home, "limits.lock")
+
+
+def record_usage_event(
+    home: str,
+    model: str,
+    now: float,
+    hit_window: str | None = None,
+) -> dict:
+    """Record a model invocation or quota hit in rolling 5h/weekly usage.json."""
+    lock = _acquire_file_lock(home, "usage.lock")
+    try:
+        return _record_usage_event(home, model, now, hit_window)
+    finally:
+        if lock:
+            try:
+                os.unlink(lock)
+            except OSError:
+                pass
+
+
+def _record_usage_event(home: str, model: str, now: float, hit_window: str | None) -> dict:
+    usage_path = os.path.join(home, "usage.json")
+    raw: dict = {}
+    if os.path.isfile(usage_path):
+        try:
+            with open(usage_path, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                raw = loaded
+        except (OSError, ValueError):
+            raw = {}
+
+    cutoff_w = now - WEEKLY_LIMIT_TTL_SEC
+    events: list[dict] = []
+    raw_events = raw.get("events")
+    if isinstance(raw_events, list):
+        for ev in raw_events:
+            if not isinstance(ev, dict):
+                continue
+            try:
+                ts = float(ev.get("ts", 0))
+            except (TypeError, ValueError):
+                continue
+            if ts >= cutoff_w:
+                events.append({
+                    "ts": ts,
+                    "model": str(ev.get("model") or ""),
+                    "name": str(ev.get("name") or ""),
+                })
+
+    clean_model = str(model or "").strip()
+    key = normalize_model_name(clean_model)
+    if hit_window is None:
+        events.append({"ts": now, "model": key, "name": clean_model})
+    if len(events) > USAGE_MAX_EVENTS:
+        events = events[-USAGE_MAX_EVENTS:]
+
+    raw_caps = raw.get("caps") if isinstance(raw.get("caps"), dict) else {}
+    try:
+        h5_cap = max(1, int(raw_caps.get("h5", USAGE_DEFAULT_H5_CAP)))
+    except (TypeError, ValueError):
+        h5_cap = USAGE_DEFAULT_H5_CAP
+    try:
+        w_cap = max(1, int(raw_caps.get("weekly", USAGE_DEFAULT_WEEKLY_CAP)))
+    except (TypeError, ValueError):
+        w_cap = USAGE_DEFAULT_WEEKLY_CAP
+
+    raw_hits = raw.get("hits")
+    hits: list[dict] = [h for h in raw_hits if isinstance(h, dict)][-19:] if isinstance(raw_hits, list) else []
+    if hit_window in ("5h", "weekly"):
+        win_cutoff = now - (WEEKLY_LIMIT_TTL_SEC if hit_window == "weekly" else LIMIT_TTL_SEC)
+        win_count = sum(1 for ev in events if ev["ts"] >= win_cutoff)
+        hits.append({"ts": now, "window": hit_window, "model": key, "count": win_count})
+        if hit_window == "5h" and win_count >= 5:
+            h5_cap = win_count
+        elif hit_window == "weekly" and win_count >= 10:
+            w_cap = win_count
+
+    data: dict[str, object] = {
+        "events": events,
+        "caps": {"h5": h5_cap, "weekly": w_cap},
+        "hits": hits[-20:],
+        "ts": now,
+    }
+    if isinstance(raw.get("synced"), dict):
+        data["synced"] = raw["synced"]
+    write_json(usage_path, data)
+    return data
 
 
 def update_model_limits(
@@ -418,8 +514,10 @@ def handle(payload: dict) -> None:
 
     if event == "Stop":
         if is_quota_error(term, err):
-            ttl = WEEKLY_LIMIT_TTL_SEC if WEEKLY_LIMIT_RE.search(err_text) else LIMIT_TTL_SEC
+            is_weekly = bool(WEEKLY_LIMIT_RE.search(err_text))
+            ttl = WEEKLY_LIMIT_TTL_SEC if is_weekly else LIMIT_TTL_SEC
             update_model_limits(HOME, model or "default", True, now, ttl=ttl)
+            record_usage_event(HOME, model or "default", now, hit_window=("weekly" if is_weekly else "5h"))
         else:
             if model and not err and term != "ERROR":
                 update_model_limits(HOME, model, False, now)
@@ -433,14 +531,20 @@ def handle(payload: dict) -> None:
                 write_json(emotion_path, {"emotion": "done", "ts": now})
     elif event == "PostToolUse" and err:
         if is_quota_error("", err, tool=True):
-            ttl = WEEKLY_LIMIT_TTL_SEC if WEEKLY_LIMIT_RE.search(err_text) else LIMIT_TTL_SEC
+            is_weekly = bool(WEEKLY_LIMIT_RE.search(err_text))
+            ttl = WEEKLY_LIMIT_TTL_SEC if is_weekly else LIMIT_TTL_SEC
             update_model_limits(HOME, model or "default", True, now, ttl=ttl)
+            record_usage_event(HOME, model or "default", now, hit_window=("weekly" if is_weekly else "5h"))
         else:
             write_json(emotion_path, {"emotion": "error", "ts": now})
     elif event in ("PreToolUse", "PostToolUse", "PostInvocation"):
         if model:
             update_model_limits(HOME, model, False, now)
-    elif event in ("SessionStart", "PreInvocation"):
+    elif event == "PreInvocation":
+        if model:
+            update_model_limits(HOME, model, None, now)
+        record_usage_event(HOME, model, now)
+    elif event == "SessionStart":
         if model:
             update_model_limits(HOME, model, None, now)
 

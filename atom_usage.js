@@ -5,6 +5,8 @@
   if (!rootApi || typeof rootApi.__mountUsage !== "function") return;
 
   const DEFAULT_CAPS = { h5: 100, weekly: 500 };
+  const POPUP_SEL = '[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper],[data-radix-menu-content]';
+  const CHAT_RE = /message|conversation|chat|transcript|history|turn|\blog\b/i;
 
   function fmtReset(tsSec, nowSec) {
     if (!tsSec || tsSec <= nowSec) return "rolling";
@@ -15,6 +17,51 @@
     if (d > 0) return `resets ${d}d ${h}h`;
     if (h > 0) return `resets ${h}h ${m}m`;
     return `resets ${m}m`;
+  }
+
+  function parseResetDuration(str) {
+    if (!str) return 0;
+    const d = /(\d+)\s*d/i.exec(str);
+    const h = /(\d+)\s*h/i.exec(str);
+    const m = /(\d+)\s*m/i.exec(str);
+    return (d ? Number(d[1]) * 86400 : 0) + (h ? Number(h[1]) * 3600 : 0) + (m ? Number(m[1]) * 60 : 0);
+  }
+
+  function parseSection(text, nowSec) {
+    const out = {};
+    const wk = /weekly\s+limit[\s\S]{0,80}?(\d{1,3})\s*%\s*left(?:\s*resets\s+in\s+([0-9dhm\s]{1,24}))?/i.exec(text);
+    const h5 = /5\s*h(?:our)?\s+limit[\s\S]{0,80}?(\d{1,3})\s*%\s*left(?:\s*resets\s+in\s+([0-9dhm\s]{1,24}))?/i.exec(text);
+    if (wk) {
+      const left = Math.max(0, Math.min(100, Number(wk[1])));
+      const dur = parseResetDuration(wk[2]);
+      out.weekly = { left, resetsAt: dur ? Math.round(nowSec + dur) : 0 };
+    }
+    if (h5) {
+      const left = Math.max(0, Math.min(100, Number(h5[1])));
+      const dur = parseResetDuration(h5[2]);
+      out.h5 = { left, resetsAt: dur ? Math.round(nowSec + dur) : 0 };
+    }
+    return (out.h5 || out.weekly) ? out : null;
+  }
+
+  function parseUsagePanelText(raw, nowSec) {
+    const text = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!text || text.length > 2000 || !/5\s*h(?:our)?\s+limit/i.test(text) || !/weekly\s+limit/i.test(text)) {
+      return null;
+    }
+    const splitIdx = text.search(/claude\s+and\s+gpt/i);
+    const gemText = splitIdx >= 0 ? text.slice(0, splitIdx) : text;
+    const otherText = splitIdx >= 0 ? text.slice(splitIdx) : "";
+    const gemini = parseSection(gemText, nowSec);
+    const other = otherText ? parseSection(otherText, nowSec) : null;
+    if (!gemini && !other) return null;
+    return { gemini, other, ts: nowSec };
+  }
+
+  function poolForModel(raw) {
+    const low = String(raw || "").toLowerCase();
+    if (/\b(claude|opus|sonnet|haiku|gpt)\b/.test(low)) return "other";
+    return "gemini";
   }
 
   function modelBadge(raw) {
@@ -34,10 +81,18 @@
     return { label: short.length > 18 ? `${short.slice(0, 17)}…` : short, variant };
   }
 
-  function tierClass(pct, limited) {
-    if (limited || pct >= 92) return "crit";
-    if (pct >= 75) return "warn";
+  function tierClass(leftPct, limited) {
+    if (limited || leftPct <= 10) return "crit";
+    if (leftPct <= 25) return "warn";
     return "";
+  }
+
+  function isChatNode(el) {
+    for (let p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const s = `${p.getAttribute?.("data-testid") || ""} ${p.getAttribute?.("aria-label") || ""} ${p.getAttribute?.("role") || ""}`;
+      if (CHAT_RE.test(s)) return true;
+    }
+    return false;
   }
 
   rootApi.__mountUsage((bridge) => {
@@ -72,7 +127,7 @@
       .m { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
       .ml { font-size: 10px; font-weight: 600; color: #94a3b8; letter-spacing: 0.03em; text-transform: uppercase; }
       .trk { display: block; width: 52px; height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; flex: none; }
-      .fil { display: block; height: 100%; border-radius: 999px; width: 0%; transition: width 260ms ease; }
+      .fil { display: block; height: 100%; border-radius: 999px; width: 100%; transition: width 260ms ease; }
       .fil.h5 { background: linear-gradient(90deg, #0ea5e9, #67e8f9); box-shadow: 0 0 8px rgba(56, 189, 248, 0.65); }
       .fil.wk { background: linear-gradient(90deg, #a855f7, #ff3ab6); box-shadow: 0 0 8px rgba(255, 58, 182, 0.6); }
       .fil.warn { background: linear-gradient(90deg, #f59e0b, #fde047); box-shadow: 0 0 8px rgba(251, 191, 36, 0.65); }
@@ -80,7 +135,7 @@
       .pct { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1f5f9; min-width: 28px; text-align: right; }
       .pct.warn { color: #fde047; }
       .pct.crit { color: #fda4af; }
-      .pop { pointer-events: auto; position: absolute; bottom: 36px; left: 0; width: 292px; padding: 12px 14px;
+      .pop { pointer-events: auto; position: absolute; bottom: 36px; left: 0; width: 296px; padding: 12px 14px;
              border-radius: 14px; display: none; flex-direction: column; gap: 10px;
              background: linear-gradient(180deg, rgba(20, 25, 38, 0.98), rgba(13, 17, 26, 0.99));
              border: 1px solid rgba(148, 163, 184, 0.22);
@@ -103,6 +158,7 @@
       .mname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mcnt { color: #94a3b8; font-variant-numeric: tabular-nums; flex: none; }
       .mcnt.lim { color: #fda4af; font-weight: 600; }
+      .hint { font-size: 10px; color: #64748b; line-height: 1.35; }
       .caps { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px;
               border-top: 1px solid rgba(148, 163, 184, 0.12); font-size: 10px; color: #94a3b8; }
       .cgrp { display: inline-flex; align-items: center; gap: 4px; }
@@ -121,14 +177,15 @@
           <span class="src">Tracked</span>
         </div>
         <div class="row">
-          <div class="rh"><span class="rl">5-Hour Rolling</span><span class="rm" data-r="h5">0 / 100 · rolling</span></div>
+          <div class="rh"><span class="rl">5-Hour Limit</span><span class="rm" data-r="h5">100% left · rolling</span></div>
           <div class="rtrk"><div class="fil h5" data-pf="h5"></div></div>
         </div>
         <div class="row">
-          <div class="rh"><span class="rl">Weekly (7-Day)</span><span class="rm" data-r="wk">0 / 500 · rolling</span></div>
+          <div class="rh"><span class="rl">Weekly Limit</span><span class="rm" data-r="wk">100% left · rolling</span></div>
           <div class="rtrk"><div class="fil wk" data-pf="wk"></div></div>
         </div>
         <div class="mlist" hidden></div>
+        <div class="hint">Hover Model → View Usage to sync exact quota limits.</div>
         <div class="caps">
           <span class="cgrp">5h <input class="cin" type="number" min="1" max="9999" data-cap="h5"></span>
           <span class="cgrp">7d <input class="cin" type="number" min="1" max="99999" data-cap="weekly"></span>
@@ -153,13 +210,13 @@
         <span class="m">
           <span class="ml">5h</span>
           <span class="trk"><span class="fil h5" data-f="h5"></span></span>
-          <span class="pct" data-p="h5">0%</span>
+          <span class="pct" data-p="h5">100%</span>
         </span>
         <span class="sep"></span>
         <span class="m">
           <span class="ml">7d</span>
           <span class="trk"><span class="fil wk" data-f="wk"></span></span>
-          <span class="pct" data-p="wk">0%</span>
+          <span class="pct" data-p="wk">100%</span>
         </span>
       </div>
     </div>`;
@@ -194,6 +251,12 @@
       }
     } catch {}
 
+    let domSync = null;
+    try {
+      const savedSync = JSON.parse(bridge.readStorage("atom.usage.synced") || "null");
+      if (savedSync && typeof savedSync === "object") domSync = savedSync;
+    } catch {}
+
     let data = {
       h5: { count: 0, cap: DEFAULT_CAPS.h5, pct: 0, resetsAt: 0, limited: false },
       weekly: { count: 0, cap: DEFAULT_CAPS.weekly, pct: 0, resetsAt: 0, limited: false },
@@ -202,9 +265,12 @@
       models: [],
     };
     let popOpen = false;
+    let occluded = false;
     let destroyed = false;
     let lastPos = null;
+    let lastBox = null;
     let shownAt = "";
+    let popupTimer = 0;
 
     function mount() {
       if (!destroyed && !host.isConnected && document.documentElement) {
@@ -213,6 +279,7 @@
     }
 
     function effectiveMetrics() {
+      const nowSec = Date.now() / 1000;
       const h5 = data.h5 || {};
       const wk = data.weekly || {};
       const cap5 = customCaps ? customCaps.h5 : (Number(h5.cap) || DEFAULT_CAPS.h5);
@@ -221,10 +288,46 @@
       const cw = Number(wk.count) || 0;
       const lim5 = Boolean(h5.limited);
       const limW = Boolean(wk.limited);
-      const synced = data.source === "synced";
-      const pct5 = synced ? Math.round(Number(h5.pct) || 0) : (lim5 ? 100 : Math.min(99, Math.round((c5 * 100) / cap5)));
-      const pctW = synced ? Math.round(Number(wk.pct) || 0) : (limW ? 100 : Math.min(99, Math.round((cw * 100) / capW)));
-      return { cap5, capW, c5, cw, lim5, limW, pct5, pctW, synced, r5: Number(h5.resetsAt) || 0, rw: Number(wk.resetsAt) || 0 };
+
+      const pool = poolForModel(bridge.getModel() || data.activeModel);
+      const syncedPool = domSync && (domSync[pool] || domSync.gemini);
+      const hasDomSync = Boolean(syncedPool && (syncedPool.h5 || syncedPool.weekly));
+
+      let left5 = lim5 ? 0 : Math.max(1, 100 - Math.min(99, Math.round((c5 * 100) / cap5)));
+      let leftW = limW ? 0 : Math.max(1, 100 - Math.min(99, Math.round((cw * 100) / capW)));
+      let r5At = Number(h5.resetsAt) || 0;
+      let rwAt = Number(wk.resetsAt) || 0;
+      let mode = (lim5 || limW) ? "limit" : "tracked";
+
+      if (data.source === "synced") {
+        left5 = Math.max(0, Math.min(100, 100 - Math.round(Number(h5.pct) || 0)));
+        leftW = Math.max(0, Math.min(100, 100 - Math.round(Number(wk.pct) || 0)));
+        mode = "synced";
+      } else if (hasDomSync && !lim5 && !limW) {
+        const d5 = Math.max(0, c5 - (Number(domSync.baseH5) || 0));
+        const dw = Math.max(0, cw - (Number(domSync.baseW) || 0));
+        if (syncedPool.h5) {
+          if (syncedPool.h5.resetsAt && syncedPool.h5.resetsAt <= nowSec) {
+            left5 = 100;
+            r5At = 0;
+          } else {
+            left5 = Math.max(0, Math.min(100, Math.round(syncedPool.h5.left - (d5 * 100) / cap5)));
+            r5At = syncedPool.h5.resetsAt || r5At;
+          }
+        }
+        if (syncedPool.weekly) {
+          if (syncedPool.weekly.resetsAt && syncedPool.weekly.resetsAt <= nowSec) {
+            leftW = 100;
+            rwAt = 0;
+          } else {
+            leftW = Math.max(0, Math.min(100, Math.round(syncedPool.weekly.left - (dw * 100) / capW)));
+            rwAt = syncedPool.weekly.resetsAt || rwAt;
+          }
+        }
+        mode = "synced";
+      }
+
+      return { cap5, capW, c5, cw, lim5, limW, left5, leftW, mode, r5: r5At, rw: rwAt };
     }
 
     function render() {
@@ -235,11 +338,11 @@
       modelEl.textContent = mb.label;
       modelEl.dataset.v = mb.variant;
 
-      const t5 = tierClass(m.pct5, m.lim5);
-      const tw = tierClass(m.pctW, m.limW);
+      const t5 = tierClass(m.left5, m.lim5);
+      const tw = tierClass(m.leftW, m.limW);
 
-      f5.style.width = `${Math.max(0, Math.min(100, m.pct5))}%`;
-      fw.style.width = `${Math.max(0, Math.min(100, m.pctW))}%`;
+      f5.style.width = `${Math.max(0, Math.min(100, m.left5))}%`;
+      fw.style.width = `${Math.max(0, Math.min(100, m.leftW))}%`;
       pf5.style.width = f5.style.width;
       pfw.style.width = fw.style.width;
 
@@ -248,23 +351,23 @@
       pf5.className = f5.className;
       pfw.className = fw.className;
 
-      p5.textContent = `${m.pct5}%`;
-      pw.textContent = `${m.pctW}%`;
+      p5.textContent = `${m.left5}%`;
+      pw.textContent = `${m.leftW}%`;
       p5.className = `pct${t5 ? " " + t5 : ""}`;
       pw.className = `pct${tw ? " " + tw : ""}`;
       barEl.className = `bar${popOpen ? " open" : ""}${(t5 === "crit" || tw === "crit") ? " crit" : ""}`;
 
-      r5.textContent = `${m.c5} / ${m.cap5} · ${fmtReset(m.r5, nowSec)}`;
-      rw.textContent = `${m.cw} / ${m.capW} · ${fmtReset(m.rw, nowSec)}`;
+      r5.textContent = `${m.left5}% left · ${fmtReset(m.r5, nowSec)}`;
+      rw.textContent = `${m.leftW}% left · ${fmtReset(m.rw, nowSec)}`;
 
-      if (m.lim5 || m.limW) {
+      if (m.mode === "limit") {
         srcEl.textContent = "Limit Hit";
         srcEl.className = "src limit";
-      } else if (m.synced) {
+      } else if (m.mode === "synced") {
         srcEl.textContent = "Synced";
         srcEl.className = "src synced";
       } else {
-        srcEl.textContent = "Tracked";
+        srcEl.textContent = "Estimated";
         srcEl.className = "src";
       }
 
@@ -295,6 +398,57 @@
       }
     }
 
+    function scanPopups() {
+      if (destroyed || !document.querySelectorAll) return false;
+      let blocked = false;
+      const nowSec = Date.now() / 1000;
+      const nodes = document.querySelectorAll(POPUP_SEL);
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        if (!el || el === host || isChatNode(el)) continue;
+        const r = el.getBoundingClientRect?.();
+        if (!r || r.width < 40 || r.height < 40) continue;
+
+        // 1. Capture exact View Usage limits whenever the Usage submenu is rendered
+        const txt = el.innerText || el.textContent || "";
+        const parsed = parseUsagePanelText(txt, nowSec);
+        if (parsed) {
+          parsed.baseH5 = Number(data.h5?.count) || 0;
+          parsed.baseW = Number(data.weekly?.count) || 0;
+          domSync = parsed;
+          bridge.writeStorage("atom.usage.synced", JSON.stringify(parsed));
+          render();
+        }
+
+        // 2. Hide HUD while an open dropdown/menu overlaps the HUD region
+        if (lastBox) {
+          const pad = 10;
+          if (
+            r.left < lastBox.right + pad &&
+            r.right > lastBox.left - pad &&
+            r.top < lastBox.bottom + pad &&
+            r.bottom > lastBox.top - pad
+          ) {
+            blocked = true;
+          }
+        }
+      }
+      if (blocked !== occluded) {
+        occluded = blocked;
+        if (occluded) hide();
+        else if (enabled && lastPos) place(lastPos.rect, lastPos.topAnchor, lastPos.atomWidth, lastPos.align);
+      }
+      return blocked;
+    }
+
+    function schedulePopupScan() {
+      if (destroyed || popupTimer) return;
+      popupTimer = setTimeout(() => {
+        popupTimer = 0;
+        scanPopups();
+      }, 60);
+    }
+
     function place(rect, topAnchor, atomWidth, align) {
       if (destroyed) return;
       lastPos = { rect, topAnchor, atomWidth, align };
@@ -302,22 +456,31 @@
         hide();
         return;
       }
-      mount();
       const onRight = align === "left";
-      wrap.className = `wrap${onRight ? " right" : ""}`;
       const maxW = Math.max(160, Math.round(rect.width - (atomWidth || 90) - 44));
+      const estW = Math.min(280, maxW);
+      const estH = 28;
+      const y = Math.max(0, Math.round((topAnchor ?? rect.top) - estH - 6));
+      const x = onRight ? Math.round(rect.right - 14 - estW) : Math.round(rect.left + 14);
+      lastBox = { left: x, top: y, right: x + estW, bottom: y + estH };
+
+      if (scanPopups()) return;
+
+      mount();
+      wrap.className = `wrap${onRight ? " right" : ""}`;
       barEl.style.maxWidth = `${maxW}px`;
       host.style.display = "block";
       const br = barEl.getBoundingClientRect?.();
-      const hudW = (br && br.width) || 260;
-      const hudH = (br && br.height) || 28;
-      const x = onRight
+      const hudW = (br && br.width) || estW;
+      const hudH = (br && br.height) || estH;
+      const fx = onRight
         ? Math.round(rect.right - 14 - Math.min(hudW, maxW))
         : Math.round(rect.left + 14);
-      const y = Math.max(0, Math.round((topAnchor ?? rect.top) - hudH - 6));
-      const key = `${x},${y},${onRight ? 1 : 0}`;
+      const fy = Math.max(0, Math.round((topAnchor ?? rect.top) - hudH - 6));
+      lastBox = { left: fx, top: fy, right: fx + hudW, bottom: fy + hudH };
+      const key = `${fx},${fy},${onRight ? 1 : 0}`;
       if (key !== shownAt) {
-        host.style.transform = `translate(${x}px, ${y}px)`;
+        host.style.transform = `translate(${fx}px, ${fy}px)`;
         shownAt = key;
       }
       render();
@@ -372,12 +535,20 @@
 
     function onDocPointerDown(e) {
       if (popOpen && e && e.target !== host) togglePop(false);
+      schedulePopupScan();
     }
     function onDocKeyDown(e) {
       if (popOpen && e && e.key === "Escape") togglePop(false);
+      schedulePopupScan();
     }
     document.addEventListener("pointerdown", onDocPointerDown, { capture: true });
     document.addEventListener("keydown", onDocKeyDown, { capture: true });
+
+    let popupObs = null;
+    if (typeof MutationObserver === "function" && (document.body || document.documentElement)) {
+      popupObs = new MutationObserver(schedulePopupScan);
+      popupObs.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    }
 
     mount();
     render();
@@ -386,7 +557,7 @@
       setUsage(next) {
         if (next && typeof next === "object") data = next;
         render();
-        if (enabled && lastPos && host.style.display === "none") {
+        if (enabled && !occluded && lastPos && host.style.display === "none") {
           place(lastPos.rect, lastPos.topAnchor, lastPos.atomWidth, lastPos.align);
         }
       },
@@ -398,6 +569,9 @@
       destroy() {
         destroyed = true;
         popOpen = false;
+        if (popupTimer) { clearTimeout(popupTimer); popupTimer = 0; }
+        popupObs?.disconnect();
+        popupObs = null;
         document.removeEventListener("pointerdown", onDocPointerDown, { capture: true });
         document.removeEventListener("keydown", onDocKeyDown, { capture: true });
         host.remove();

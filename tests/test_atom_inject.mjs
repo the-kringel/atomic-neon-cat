@@ -1720,9 +1720,32 @@ test("Atomic Neon Usage HUD mounts opposite Atom, renders 5h/7d usage, and toggl
     models: [{ key: "gemini-4-neon-medium", name: "Gemini 4 Neon Medium", h5: 24, weekly: 90, limited: false, until: 0 }],
   });
   const shadow = usageHost.shadow;
-  assert.equal(shadow.querySelector('[data-p="h5"]').textContent, "24%");
-  assert.equal(shadow.querySelector('[data-p="wk"]').textContent, "18%");
+  assert.equal(shadow.querySelector('[data-p="h5"]').textContent, "76%");
+  assert.equal(shadow.querySelector('[data-p="wk"]').textContent, "82%");
   assert.equal(shadow.querySelector(".model").dataset.v, "neon");
+
+  // Opening an overlapping Model/Usage menu hides the HUD and syncs exact View Usage percentages
+  const fakeMenu = {
+    getAttribute: (k) => (k === "role" ? "menu" : ""),
+    getBoundingClientRect: () => ({ left: 100, top: 300, right: 420, bottom: 540, width: 320, height: 240 }),
+    innerText: "Usage\nGemini Models\nWeekly limit 33% left\nResets in 2d 13h\n5h limit 87% left\nResets in 4h 30m\nClaude and GPT models\nWeekly limit 100% left\n5h limit 100% left",
+  };
+  const origQsa = h.window.document.querySelectorAll;
+  let activePopups = [fakeMenu];
+  h.window.document.querySelectorAll = (sel) => (sel.includes('role="menu"') ? activePopups : origQsa(sel));
+  h.triggerDocEvent("pointerdown", { target: h.pane });
+  await h.advance(80);
+  assert.equal(usageHost.style.display, "none", "HUD should hide while Model dropdown overlaps it");
+  assert.equal(shadow.querySelector('[data-p="h5"]').textContent, "87%");
+  assert.equal(shadow.querySelector('[data-p="wk"]').textContent, "33%");
+  assert.equal(shadow.querySelector(".src").textContent, "Synced");
+
+  // Closing the menu restores the HUD with the freshly synced percentages
+  activePopups = [];
+  h.triggerDocEvent("keydown", { key: "Escape" });
+  await h.advance(80);
+  assert.equal(usageHost.style.display, "block");
+  h.window.document.querySelectorAll = origQsa;
 
   // Moving Atom to left flips Usage HUD to the right side so they never overlap
   h.triggerHitClick({ altKey: true });
